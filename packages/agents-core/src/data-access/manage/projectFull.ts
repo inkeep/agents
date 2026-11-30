@@ -4,6 +4,7 @@
  * complete project definitions with all nested resources (Agents, Sub Agents, tools, etc.).
  */
 
+import { ANTHROPIC_MODELS } from '../../constants/models';
 import type { AgentsManageDatabaseClient } from '../../db/manage/manage-client';
 import type {
   ArtifactComponentApiSelect,
@@ -1446,9 +1447,9 @@ const getFullProjectInternal =
 
       // Use default models configuration if project doesn't have one configured
       const DEFAULT_MODELS = {
-        base: { model: 'claude-sonnet-4-5' },
-        structuredOutput: { model: 'claude-sonnet-4-5' },
-        summarizer: { model: 'claude-sonnet-4-5' },
+        base: { model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6 },
+        structuredOutput: { model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6 },
+        summarizer: { model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6 },
       };
 
       const projectModels = project.models ?? DEFAULT_MODELS;
@@ -1456,7 +1457,7 @@ const getFullProjectInternal =
       if (!projectModels.base) {
         logger.warn(
           { tenantId, projectId },
-          `Project ${project.id} is missing base model configuration. Using default: claude-sonnet-4-5`
+          `Project ${project.id} is missing base model configuration`
         );
       }
 

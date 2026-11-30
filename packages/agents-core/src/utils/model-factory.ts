@@ -9,6 +9,7 @@ import { createOpenRouter, openrouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel } from 'ai';
 import { wrapLanguageModel } from 'ai';
 
+import { ANTHROPIC_MODELS, GATEWAY_ROUTABLE_PROVIDERS_SET } from '../constants/models.js';
 import type { ModelSettings } from '../validation/schemas.js';
 import { getLogger } from './logger';
 import { createMockModel } from './mock-provider.js';
@@ -16,7 +17,23 @@ import { gatewayCostMiddleware } from './usage-cost-middleware';
 
 const logger = getLogger('ModelFactory');
 
-import { GATEWAY_ROUTABLE_PROVIDERS_SET } from '../constants/models.js';
+const ANTHROPIC_GATEWAY_MODEL_IDS: ReadonlyMap<string, string> = new Map([
+  [ANTHROPIC_MODELS.CLAUDE_OPUS_5_5, 'anthropic/claude-opus-5.5'],
+  [ANTHROPIC_MODELS.CLAUDE_SONNET_5_5, 'anthropic/claude-sonnet-5.5'],
+  [ANTHROPIC_MODELS.CLAUDE_HAIKU_5_5, 'anthropic/claude-haiku-5.5'],
+  [ANTHROPIC_MODELS.CLAUDE_SONNET_4_6, 'anthropic/claude-sonnet-4.6'],
+]);
+
+const ANTHROPIC_DIRECT_MODEL_NAMES: ReadonlyMap<string, string> = new Map(
+  Array.from(ANTHROPIC_GATEWAY_MODEL_IDS, ([directId, gatewayId]) => [
+    gatewayId.slice('anthropic/'.length),
+    directId.slice('anthropic/'.length),
+  ])
+);
+
+function toGatewayModelId(modelId: string): string {
+  return ANTHROPIC_GATEWAY_MODEL_IDS.get(modelId) ?? modelId;
+}
 
 // NVIDIA NIM default provider instance
 const nimDefault = createOpenAICompatible({
@@ -210,7 +227,13 @@ export class ModelFactory {
       throw new Error('Model configuration is required');
     }
     const modelString = modelSettings.model.trim();
-    const { provider, modelName } = ModelFactory.parseModelString(modelString);
+    const { provider, modelName: configuredModelName } = ModelFactory.parseModelString(modelString);
+    const modelName =
+      provider === 'anthropic'
+        ? (ANTHROPIC_DIRECT_MODEL_NAMES.get(configuredModelName) ?? configuredModelName)
+        : provider === 'gateway'
+          ? toGatewayModelId(configuredModelName)
+          : configuredModelName;
 
     logger.debug(
       {
@@ -232,8 +255,11 @@ export class ModelFactory {
     let model: LanguageModel;
 
     if (routeViaGateway) {
-      const hasAllowedProviders = !!modelSettings.allowedProviders?.length;
-      model = gateway(hasAllowedProviders ? modelName : `${provider}/${modelName}`);
+      const providerModelId = `${provider}/${modelName}`;
+      const gatewayModelId = ANTHROPIC_GATEWAY_MODEL_IDS.get(providerModelId);
+      model = gateway(
+        gatewayModelId ?? (modelSettings.allowedProviders?.length ? modelName : providerModelId)
+      );
     } else if (
       provider !== 'mock' &&
       (provider === 'azure' || Object.keys(providerConfig).length > 0)
@@ -396,6 +422,20 @@ export class ModelFactory {
           } as JSONObject,
         };
       }
+    }
+
+    const gatewayOptions = streamProviderOptions?.gateway;
+    const fallbackModels = gatewayOptions?.models;
+    if (Array.isArray(fallbackModels)) {
+      streamProviderOptions = {
+        ...streamProviderOptions,
+        gateway: {
+          ...gatewayOptions,
+          models: fallbackModels.map((modelId) =>
+            typeof modelId === 'string' ? toGatewayModelId(modelId) : modelId
+          ),
+        },
+      };
     }
 
     return {

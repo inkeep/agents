@@ -4,15 +4,23 @@ import {
   OPENAI_MODELS,
 } from '@inkeep/agents-core/constants/models';
 
-export const DEFAULT_BASE_MODEL = ANTHROPIC_MODELS.CLAUDE_SONNET_4_5;
-export const DEFAULT_STRUCTURED_OUTPUT_MODEL = ANTHROPIC_MODELS.CLAUDE_SONNET_4_5;
+export const DEFAULT_BASE_MODEL = ANTHROPIC_MODELS.CLAUDE_SONNET_4_6;
+export const DEFAULT_STRUCTURED_OUTPUT_MODEL = ANTHROPIC_MODELS.CLAUDE_SONNET_4_6;
 export const DEFAULT_SUMMARIZER_MODEL = GOOGLE_MODELS.GEMINI_3_1_FLASH_LITE;
 
 export const modelOptions = {
   anthropic: [
     {
-      value: ANTHROPIC_MODELS.CLAUDE_FABLE_5,
-      label: 'Claude Fable 5',
+      value: ANTHROPIC_MODELS.CLAUDE_OPUS_5_5,
+      label: 'Claude Opus 5.5',
+    },
+    {
+      value: ANTHROPIC_MODELS.CLAUDE_SONNET_5_5,
+      label: 'Claude Sonnet 5.5',
+    },
+    {
+      value: ANTHROPIC_MODELS.CLAUDE_HAIKU_5_5,
+      label: 'Claude Haiku 5.5',
     },
     {
       value: ANTHROPIC_MODELS.CLAUDE_OPUS_4_8,
@@ -35,10 +43,6 @@ export const modelOptions = {
       label: 'Claude Sonnet 4.6',
     },
     {
-      value: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
-      label: 'Claude Sonnet 4.5',
-    },
-    {
       value: ANTHROPIC_MODELS.CLAUDE_HAIKU_4_5,
       label: 'Claude Haiku 4.5',
     },
@@ -48,6 +52,18 @@ export const modelOptions = {
     },
   ],
   openai: [
+    {
+      value: OPENAI_MODELS.GPT_6_2_SOL,
+      label: 'GPT-6.2 Sol',
+    },
+    {
+      value: OPENAI_MODELS.GPT_6_1_TERRA,
+      label: 'GPT-6.1 Terra',
+    },
+    {
+      value: OPENAI_MODELS.GPT_6_LUNA,
+      label: 'GPT-6 Luna',
+    },
     {
       value: OPENAI_MODELS.GPT_5_5_PRO,
       label: 'GPT-5.5 Pro',
@@ -119,6 +135,18 @@ export const modelOptions = {
   ],
   google: [
     {
+      value: GOOGLE_MODELS.GEMINI_4_HYDROGEN,
+      label: 'Gemini 4 Hydrogen',
+    },
+    {
+      value: GOOGLE_MODELS.GEMINI_4_NEON,
+      label: 'Gemini 4 Neon',
+    },
+    {
+      value: GOOGLE_MODELS.GEMINI_3_5_FLASH_LITE,
+      label: 'Gemini 3.5 Flash-Lite',
+    },
+    {
       value: GOOGLE_MODELS.GEMMA_4_31B_IT,
       label: 'Gemma 4 31B',
     },
@@ -136,7 +164,7 @@ export const modelOptions = {
     },
     {
       value: GOOGLE_MODELS.GEMINI_3_1_FLASH_LITE,
-      label: 'Gemini 3.1 Flash Lite',
+      label: 'Gemini 3.1 Flash-Lite',
     },
     {
       value: GOOGLE_MODELS.GEMINI_2_5_PRO,
@@ -148,7 +176,7 @@ export const modelOptions = {
     },
     {
       value: GOOGLE_MODELS.GEMINI_2_5_FLASH_LITE,
-      label: 'Gemini 2.5 Flash Lite',
+      label: 'Gemini 2.5 Flash-Lite',
     },
   ],
 };

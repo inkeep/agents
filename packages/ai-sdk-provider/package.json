@@ -36,8 +36,8 @@
   ],
   "packageManager": "pnpm@12.8.1",
   "dependencies": {
-    "@ai-sdk/provider": "3.0.2",
-    "@ai-sdk/provider-utils": "4.0.4",
+    "@ai-sdk/provider": "3.0.19",
+    "@ai-sdk/provider-utils": "4.0.67",
     "@inkeep/agents-core": "workspace:*",
     "zod": "^4.6.7"
   },

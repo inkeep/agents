@@ -33,7 +33,8 @@ Defaults differ by provider, so know what you're starting from:
 | Provider | Reasoning by default | Turn it down / off with |
 |----------|----------------------|-------------------------|
 | **Anthropic** (Claude 4.x) | Off — nothing thinks until you opt in | Simply omit the `thinking` block |
-| **OpenAI** (GPT-5.x) | Mostly off | `providerOptions.openai.reasoningEffort: 'none'` |
+| **OpenAI** (GPT-5.x) | Varies by model | `providerOptions.openai.reasoningEffort: 'none'` on models that support it |
+| **OpenAI** (GPT-6.2 Sol) | On | `providerOptions.openai.reasoningEffort: 'low'` |
 | **Google** (Gemini) | Often **on** by default | `providerOptions.google.thinkingConfig: { thinkingBudget: 0 }` on 2.5 Flash, or use 2.5 Flash-Lite |
 
 <Tip>For a simple conversational or routing sub agent, leave reasoning off and reserve it for the sub agents doing real planning. On Google models especially, check whether you're paying for thinking you don't need.</Tip>

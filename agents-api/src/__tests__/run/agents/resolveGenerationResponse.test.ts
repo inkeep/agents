@@ -1,4 +1,6 @@
+import { type FinishReason, Output } from 'ai';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { resolveGenerationResponse } from '../../../domains/run/agents/Agent';
 
 /**
@@ -348,82 +350,141 @@ describe('resolveGenerationResponse', () => {
       expect(resolved.output).toBeUndefined();
     });
 
-    it('still throws on NoObjectGeneratedError when no transfer/delegate occurred, with a debug hint', async () => {
-      class NoObjectGeneratedError extends Error {
-        constructor() {
-          super('could not parse the response.');
-          this.name = 'AI_NoObjectGeneratedError';
+    function parseStructuredResponse(text: string, finishReason: FinishReason) {
+      return Output.object({ schema: z.object({ count: z.number() }) }).parseCompleteOutput(
+        { text },
+        {
+          response: { id: 'fixture', modelId: 'fixture', timestamp: new Date(0) },
+          usage: {
+            inputTokens: 10,
+            inputTokenDetails: {
+              noCacheTokens: undefined,
+              cacheReadTokens: undefined,
+              cacheWriteTokens: undefined,
+            },
+            outputTokens: 5,
+            outputTokenDetails: { textTokens: undefined, reasoningTokens: undefined },
+            totalTokens: 15,
+          },
+          finishReason,
         }
-      }
-      const original = new NoObjectGeneratedError();
+      );
+    }
+
+    it('identifies a prose reply without valid structured output', async () => {
+      const text = 'The weather is sunny today.';
       const result = {
         steps: [{ toolCalls: [] }],
-        text: 'The weather is sunny today.',
-        finishReason: 'stop' as const,
-        output: Promise.reject(original),
+        text,
+        finishReason: 'stop',
+        output: parseStructuredResponse(text, 'stop'),
         usage: {},
         totalUsage: {},
         response: {},
       };
 
-      try {
-        await resolveGenerationResponse(result as any);
-        expect.fail('expected resolveGenerationResponse to throw');
-      } catch (err) {
-        expect(err).toBeInstanceOf(Error);
-        const wrapped = err as Error & { cause?: unknown };
-        expect(wrapped.name).toBe('GenerationResponseError');
-        // Hint should call out the model ignored the JSON instruction.
-        expect(wrapped.message).toContain('no structured output');
-        expect(wrapped.message).toContain('outputContract.requireComponent');
-        // Diagnostic suffix.
-        expect(wrapped.message).toContain('field=output');
-        expect(wrapped.message).toContain('finishReason=stop');
-        expect(wrapped.message).toContain('toolCalls=[]');
-        expect(wrapped.cause).toBe(original);
-      }
+      await expect(resolveGenerationResponse(result)).rejects.toMatchObject({
+        name: 'GenerationResponseError',
+        message: expect.stringMatching(
+          /valid structured response.*outputContract\.requireComponent.*field=output finishReason=stop toolCalls=\[\]/
+        ),
+        cause: {
+          name: 'AI_NoObjectGeneratedError',
+          cause: { name: 'AI_JSONParseError' },
+        },
+      });
     });
 
-    it('hints about non-routing tools when the model called a tool but emitted no object', async () => {
-      class NoObjectGeneratedError extends Error {
-        constructor() {
-          super('could not parse the response.');
-          this.name = 'AI_NoObjectGeneratedError';
-        }
-      }
+    it('identifies a non-routing tool call without a structured answer', async () => {
       const result = {
         steps: [{ toolCalls: [{ toolName: 'search_database' }] }],
         text: '',
-        finishReason: 'tool-calls' as const,
-        output: Promise.reject(new NoObjectGeneratedError()),
+        finishReason: 'tool-calls',
+        output: parseStructuredResponse('', 'tool-calls'),
         usage: {},
         totalUsage: {},
         response: {},
       };
 
-      try {
-        await resolveGenerationResponse(result as any);
-        expect.fail('expected resolveGenerationResponse to throw');
-      } catch (err) {
-        const wrapped = err as Error;
-        expect(wrapped.message).toContain('search_database');
-        expect(wrapped.message).toContain('transfer/delegate');
-        expect(wrapped.message).toContain('toolCalls=[search_database]');
-      }
+      await expect(resolveGenerationResponse(result)).rejects.toMatchObject({
+        name: 'GenerationResponseError',
+        message: expect.stringMatching(
+          /called tool\(s\) \[search_database\].*transfer\/delegate.*toolCalls=\[search_database\]/
+        ),
+        cause: {
+          name: 'AI_NoObjectGeneratedError',
+          cause: { name: 'AI_JSONParseError' },
+        },
+      });
     });
 
-    it('routes parse/validation errors to the schema-mismatch hint', async () => {
+    it.each([
+      {
+        name: 'truncated JSON',
+        text: '  {"count":',
+        finishReason: 'length' as const,
+        hint: /structured JSON response was truncated.*providerOptions\.maxOutputTokens/,
+      },
+      {
+        name: 'malformed JSON',
+        text: '{"count": }',
+        finishReason: 'stop' as const,
+        hint: /returned malformed structured JSON/,
+      },
+      {
+        name: 'fenced JSON',
+        text: '```json\n{"count": 1}\n```',
+        finishReason: 'stop' as const,
+        hint: /returned malformed structured JSON/,
+      },
+    ])('reports $name even after an earlier tool call', async ({ text, finishReason, hint }) => {
+      const result = {
+        steps: [{ toolCalls: [{ toolName: 'search_database' }] }, { toolCalls: [] }],
+        text,
+        finishReason,
+        output: parseStructuredResponse(text, finishReason),
+        usage: {},
+        totalUsage: {},
+        response: {},
+      };
+
+      const resolution = resolveGenerationResponse(result);
+      await expect(resolution).rejects.toMatchObject({
+        name: 'GenerationResponseError',
+        message: expect.stringMatching(hint),
+        cause: {
+          name: 'AI_NoObjectGeneratedError',
+          finishReason,
+          text,
+          cause: { name: 'AI_JSONParseError' },
+        },
+      });
+      await expect(resolution).rejects.toThrow(
+        `field=output finishReason=${finishReason} toolCalls=[search_database]`
+      );
+    });
+
+    it.each([
+      { wrapped: false, causeName: 'AI_TypeValidationError' },
+      { wrapped: true, causeName: 'AI_NoObjectGeneratedError' },
+    ])('reports schema mismatches from $causeName', async ({ wrapped, causeName }) => {
       class TypeValidationError extends Error {
         constructor() {
           super('Expected number, got string at dataComponents[0].props.count');
           this.name = 'AI_TypeValidationError';
         }
       }
+      const validationError = new TypeValidationError();
+      const cause = wrapped
+        ? Object.assign(new Error('response did not match schema', { cause: validationError }), {
+            name: 'AI_NoObjectGeneratedError',
+          })
+        : validationError;
       const result = {
         steps: [{ toolCalls: [] }],
         text: '',
         finishReason: 'stop' as const,
-        output: Promise.reject(new TypeValidationError()),
+        output: Promise.reject(cause),
         usage: {},
         totalUsage: {},
         response: {},
@@ -435,7 +496,7 @@ describe('resolveGenerationResponse', () => {
       } catch (err) {
         const wrapped = err as Error;
         expect(wrapped.message).toContain('did not match the expected Output.object() schema');
-        expect(wrapped.message).toContain('AI_TypeValidationError');
+        expect(wrapped.message).toContain(causeName);
       }
     });
 

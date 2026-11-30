@@ -1020,6 +1020,68 @@ describe('Two-Pass Generation System', () => {
     expect(result.object).toBeDefined();
     expect(result.object.dataComponents).toHaveLength(1);
   });
+
+  test('generates closed JSON schemas for built-in Text and artifact components', async () => {
+    const agent = new Agent(
+      {
+        ...mockAgentConfig,
+        artifactComponents: [
+          {
+            id: 'citation',
+            name: 'Citation',
+            props: {
+              type: 'object',
+              properties: { title: { type: 'string', description: 'The cited source title' } },
+              required: ['title'],
+            },
+          },
+        ],
+      },
+      mockExecutionContext
+    );
+    await agent.generate(makeTextPart('Test prompt'));
+
+    const { Output } = await import('ai');
+    const { Output: actualOutput } = await vi.importActual<typeof import('ai')>('ai');
+    const [outputOptions] = vi.mocked(Output.object).mock.lastCall ?? [];
+    if (!outputOptions) throw new Error('Expected the agent to configure structured output');
+    const responseFormat = await actualOutput.object(outputOptions).responseFormat;
+    const closedComponent = (name: string, props: Record<string, unknown>) =>
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          name: expect.objectContaining({ const: name }),
+          props: expect.objectContaining({ additionalProperties: false, ...props }),
+        }),
+      });
+
+    expect(responseFormat).toMatchObject({
+      type: 'json',
+      schema: {
+        properties: {
+          dataComponents: {
+            items: {
+              anyOf: expect.arrayContaining([
+                closedComponent('Text', { required: ['text'] }),
+                closedComponent('Artifact', { required: ['artifact_id', 'tool_call_id'] }),
+                closedComponent('ArtifactCreate_Citation', {
+                  properties: expect.objectContaining({
+                    details_selector: expect.objectContaining({
+                      anyOf: expect.arrayContaining([
+                        expect.objectContaining({
+                          additionalProperties: false,
+                          required: ['title'],
+                        }),
+                      ]),
+                    }),
+                  }),
+                }),
+              ]),
+            },
+          },
+        },
+      },
+    });
+  });
 });
 
 describe('Agent Model Settings', () => {

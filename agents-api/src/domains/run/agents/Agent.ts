@@ -53,6 +53,7 @@ export class Agent {
           'Natural conversational text for the user - write naturally without mentioning technical details. Avoid redundancy and repetition with data components.',
         props: {
           type: 'object',
+          additionalProperties: false,
           properties: {
             text: {
               type: 'string',

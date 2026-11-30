@@ -92,6 +92,16 @@ A response from a `dataComponents`-enabled agent can take three shapes, exposed 
 
 The `agent_generate` event records `parts` with `type: 'text' | 'data_component' | 'data_artifact'` (plus `'tool_call' | 'tool_result'` for internal tool events). Iterate `parts` in order and render each entry by its `type`. See [Data Operations](/typescript-sdk/data-operations#agent_generate) for the full event shape.
 
+### Structured output across providers
+
+OpenAI enforces compatible schemas in strict mode by default. For known incompatibilities such as objects with dynamic keys or the `uri` string format, Inkeep sends the full schema in best-effort mode and validates the completed reply. Set `providerOptions.openai.strictJsonSchema` on the model configuration to override this choice. OpenAI rejects open objects in strict mode.
+
+For schemas that allow extra object properties, such as a map keyed by item ID, Gemini receives the full schema in the prompt and uses JSON mode. If Gemini is the primary model or a configured AI Gateway fallback, Inkeep validates the complete reply before sending answer text and components.
+
+To avoid this mode, define fixed property names with `z.object()` in Zod. `z.record()`, `z.looseObject()`, and `.passthrough()` allow extra properties. For JSON Schema, set `additionalProperties: false` on every object.
+
+Tool calls can repeat in Gemini JSON mode, which can perform the same write twice. We observed repeats with Gemini 3.1 Flash-Lite during testing. Design write tools so repeated calls have the same effect as one call. Summarization requests run without tools.
+
 ## Frontend Integration
 
 Create a React component that receives the props defined by your data component schema:

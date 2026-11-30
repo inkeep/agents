@@ -170,13 +170,13 @@ export const defaultOpenaiModelConfigurations = {
 
 export const defaultAnthropicModelConfigurations = {
   base: {
-    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
+    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6,
   },
   structuredOutput: {
-    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
+    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6,
   },
   summarizer: {
-    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
+    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6,
   },
 };
 

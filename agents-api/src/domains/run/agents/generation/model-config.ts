@@ -98,7 +98,7 @@ export function computeHasStructuredOutput(ctx: AgentRunContext): boolean {
 
 export function configureModelSettings(ctx: AgentRunContext): {
   primaryModelSettings: ModelSettings;
-  modelSettings: any;
+  modelSettings: ReturnType<typeof ModelFactory.prepareGenerationConfig>;
   hasStructuredOutput: boolean;
   hasContractEnforcement: boolean;
   timeoutMs: number;

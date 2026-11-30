@@ -1,0 +1,61 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -395,6 +395,17 @@
+   var _a2;
+   return (_a2 = providerOptions == null ? void 0 : providerOptions.openai) == null ? void 0 : _a2.promptCacheBreakpoint;
+ }
++var officeDocumentExtensions = new Map([
++  ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"],
++  ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"],
++  ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "pptx"],
++  ["application/vnd.oasis.opendocument.text", "odt"],
++  ["application/vnd.oasis.opendocument.spreadsheet", "ods"],
++  ["application/vnd.oasis.opendocument.presentation", "odp"],
++  ["application/vnd.apple.pages", "pages"],
++  ["application/vnd.apple.numbers", "numbers"],
++  ["application/vnd.apple.keynote", "key"]
++]);
+ function convertToOpenAIChatMessages({
+   prompt,
+   systemMessageMode = "system"
+@@ -527,7 +538,8 @@
+                       });
+                     }
+                   }
+-                } else if (part.mediaType === "application/pdf") {
++                } else if (part.mediaType === "application/pdf" || officeDocumentExtensions.has(part.mediaType)) {
++                  const extension = officeDocumentExtensions.get(part.mediaType) ?? "pdf";
+                   if (part.data instanceof URL) {
+                     throw new UnsupportedFunctionalityError({
+                       functionality: "PDF file parts with URLs"
+@@ -536,8 +548,8 @@
+                   return {
+                     type: "file",
+                     file: typeof part.data === "string" && part.data.startsWith("file-") ? { file_id: part.data } : {
+-                      filename: (_c = part.filename) != null ? _c : `part-${index}.pdf`,
+-                      file_data: `data:application/pdf;base64,${convertToBase64(part.data)}`
++                      filename: (_c = part.filename) != null ? _c : `part-${index}.${extension}`,
++                      file_data: `data:${part.mediaType};base64,${convertToBase64(part.data)}`
+                     },
+                     ...promptCacheBreakpoint != null && {
+                       prompt_cache_breakpoint: promptCacheBreakpoint
+@@ -4259,7 +4271,8 @@
+                     }
+                   };
+                 }
+-                if (mediaType !== "application/pdf" && !passThroughUnsupportedFiles) {
++                const extension = mediaType === "application/pdf" ? "pdf" : officeDocumentExtensions.get(mediaType);
++                if (extension == null && !passThroughUnsupportedFiles) {
+                   throw new UnsupportedFunctionalityError4({
+                     functionality: `file part media type ${mediaType}`
+                   });
+@@ -4267,7 +4280,7 @@
+                 return {
+                   type: "input_file",
+                   ...typeof part.data === "string" && isFileId(part.data, fileIdPrefixes) ? { file_id: part.data } : {
+-                    filename: (_c2 = part.filename) != null ? _c2 : mediaType === "application/pdf" ? `part-${index}.pdf` : `part-${index}`,
++                    filename: (_c2 = part.filename) != null ? _c2 : extension == null ? `part-${index}` : `part-${index}.${extension}`,
+                     file_data: `data:${mediaType};base64,${convertToBase642(part.data)}`
+                   },
+                   ...promptCacheBreakpoint != null && {

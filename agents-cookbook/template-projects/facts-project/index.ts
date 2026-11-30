@@ -10,7 +10,7 @@ export const factsProject = project({
   description: 'project is for facts...',
   models: {
     base: {
-      model: 'anthropic/claude-sonnet-4-5',
+      model: 'anthropic/claude-sonnet-4-6',
     },
   },
   agents: () => [inkeepQaGraph],

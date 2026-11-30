@@ -6,7 +6,7 @@ export const activitiesPlannerSolo = project({
   name: 'Activities planner solo',
   description: 'Offline activities planner using local function tools — no network access required',
   models: {
-    base: { model: 'anthropic/claude-sonnet-4-5' },
+    base: { model: 'anthropic/claude-sonnet-4-6' },
   },
   agents: () => [activitiesPlannerSoloAgent],
 });

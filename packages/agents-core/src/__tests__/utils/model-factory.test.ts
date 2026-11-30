@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { generateText } from 'ai';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ModelFactory } from '../../utils/model-factory';
 import type { ModelSettings } from '../../validation/schemas';
 
@@ -490,6 +491,85 @@ describe('ModelFactory', () => {
         provider: 'openrouter',
         modelName: 'meta-llama/llama-3.1-405b/instruct',
       });
+    });
+  });
+
+  describe('Claude model IDs', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    });
+
+    test.each([
+      ['claude-opus-5-5', 'claude-opus-5.5'],
+      ['claude-sonnet-5-5', 'claude-sonnet-5.5'],
+      ['claude-haiku-5-5', 'claude-haiku-5.5'],
+      ['claude-sonnet-4-6', 'claude-sonnet-4.6'],
+    ])('routes %s with the provider-specific model ID', (directModel, gatewayModel) => {
+      vi.stubEnv('AI_GATEWAY_API_KEY', undefined);
+      expect(ModelFactory.createModel({ model: `anthropic/${directModel}` })).toMatchObject({
+        provider: 'anthropic.messages',
+        modelId: directModel,
+      });
+      expect(ModelFactory.createModel({ model: `anthropic/${gatewayModel}` })).toMatchObject({
+        provider: 'anthropic.messages',
+        modelId: directModel,
+      });
+
+      vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key');
+      expect(ModelFactory.createModel({ model: `anthropic/${directModel}` })).toMatchObject({
+        provider: 'gateway',
+        modelId: gatewayModel,
+      });
+      expect(ModelFactory.createModel({ model: `gateway/anthropic/${directModel}` })).toMatchObject(
+        {
+          provider: 'gateway',
+          modelId: gatewayModel,
+        }
+      );
+    });
+
+    test('sends fully qualified Gateway IDs with provider restrictions and model fallbacks', async () => {
+      vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key');
+      const fetchRequest = vi.fn<typeof fetch>(async () =>
+        Response.json({ error: { message: 'Request captured' } }, { status: 400 })
+      );
+      vi.stubGlobal('fetch', fetchRequest);
+
+      const config = ModelFactory.prepareGenerationConfig({
+        model: 'anthropic/claude-sonnet-5-5',
+        allowedProviders: ['anthropic'],
+        fallbackModels: ['anthropic/claude-opus-5-5', 'anthropic/claude-haiku-4-5'],
+      });
+      await expect(generateText({ ...config, prompt: 'Test', maxRetries: 0 })).rejects.toThrow();
+
+      expect(fetchRequest).toHaveBeenCalledTimes(1);
+      const [url, requestInit] = fetchRequest.mock.calls[0] ?? [];
+      expect(url).toBeDefined();
+      const request = new Request(url as string, requestInit);
+      expect(request.headers.get('ai-language-model-id')).toBe('anthropic/claude-sonnet-5.5');
+      await expect(request.json()).resolves.toMatchObject({
+        providerOptions: {
+          gateway: {
+            models: ['anthropic/claude-opus-5.5', 'anthropic/claude-haiku-4-5'],
+            only: ['anthropic'],
+            order: ['anthropic'],
+          },
+        },
+      });
+    });
+
+    test('normalizes model fallbacks passed directly through Gateway provider options', () => {
+      const config = ModelFactory.prepareGenerationConfig({
+        model: 'gateway/openai/gpt-5.5',
+        providerOptions: {
+          gateway: { models: ['anthropic/claude-sonnet-5-5', 'openai/gpt-5.5'] },
+        },
+      });
+      expect(config.providerOptions?.gateway?.models).toEqual([
+        'anthropic/claude-sonnet-5.5',
+        'openai/gpt-5.5',
+      ]);
     });
   });
 

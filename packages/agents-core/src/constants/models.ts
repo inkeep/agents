@@ -3,7 +3,9 @@
  */
 
 export const ANTHROPIC_MODELS = {
-  CLAUDE_FABLE_5: 'anthropic/claude-fable-5',
+  CLAUDE_OPUS_5_5: 'anthropic/claude-opus-5-5',
+  CLAUDE_SONNET_5_5: 'anthropic/claude-sonnet-5-5',
+  CLAUDE_HAIKU_5_5: 'anthropic/claude-haiku-5-5',
   CLAUDE_OPUS_4_8: 'anthropic/claude-opus-4-8',
   CLAUDE_OPUS_4_7: 'anthropic/claude-opus-4-7',
   CLAUDE_OPUS_4_6: 'anthropic/claude-opus-4-6',
@@ -31,6 +33,9 @@ export const ANTHROPIC_MODELS = {
 } as const;
 
 export const OPENAI_MODELS = {
+  GPT_6_2_SOL: 'openai/gpt-6.2-sol',
+  GPT_6_1_TERRA: 'openai/gpt-6.1-terra',
+  GPT_6_LUNA: 'openai/gpt-6-luna',
   GPT_5_5_PRO: 'openai/gpt-5.5-pro',
   GPT_5_5: 'openai/gpt-5.5',
   GPT_5_5_20260423: 'openai/gpt-5.5-2026-04-23',
@@ -76,6 +81,9 @@ export const OPENAI_MODELS = {
 } as const;
 
 export const GOOGLE_MODELS = {
+  GEMINI_4_HYDROGEN: 'google/gemini-4-hydrogen',
+  GEMINI_4_NEON: 'google/gemini-4-neon',
+  GEMINI_3_5_FLASH_LITE: 'google/gemini-3.5-flash-lite',
   GEMMA_4_31B_IT: 'google/gemma-4-31b-it',
   GEMMA_4_26B_A4B_IT: 'google/gemma-4-26b-a4b-it',
   GEMINI_3_1_FLASH_LITE: 'google/gemini-3.1-flash-lite',
