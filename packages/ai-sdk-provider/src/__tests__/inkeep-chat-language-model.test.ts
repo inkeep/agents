@@ -63,13 +63,7 @@ describe('InkeepChatLanguageModel', () => {
         },
       };
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: async () => mockResponse,
-        text: async () => JSON.stringify(mockResponse),
-      });
+      mockFetch.mockResolvedValueOnce(Response.json(mockResponse));
 
       const model = new InkeepChatLanguageModel({}, mockConfig);
 
@@ -103,13 +97,7 @@ describe('InkeepChatLanguageModel', () => {
         ],
       };
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: async () => mockResponse,
-        text: async () => JSON.stringify(mockResponse),
-      });
+      mockFetch.mockResolvedValueOnce(Response.json(mockResponse));
 
       const model = new InkeepChatLanguageModel({}, mockConfig);
 
@@ -136,13 +124,7 @@ describe('InkeepChatLanguageModel', () => {
         ],
       };
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: async () => mockResponse,
-        text: async () => JSON.stringify(mockResponse),
-      });
+      mockFetch.mockResolvedValueOnce(Response.json(mockResponse));
 
       const model = new InkeepChatLanguageModel(
         {
@@ -182,13 +164,7 @@ describe('InkeepChatLanguageModel', () => {
         ],
       };
 
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: async () => mockResponse,
-        text: async () => JSON.stringify(mockResponse),
-      });
+      mockFetch.mockResolvedValueOnce(Response.json(mockResponse));
 
       const model = new InkeepChatLanguageModel({}, mockConfig);
 

@@ -95,10 +95,6 @@ vi.mock('../../../domains/run/stream/stream-registry', () => ({
   getStreamHelper: vi.fn().mockReturnValue(undefined),
 }));
 
-vi.mock('../../../domains/run/utils/json-postprocessor', () => ({
-  withJsonPostProcessing: vi.fn((config: unknown) => config),
-}));
-
 vi.mock('../../../domains/run/agents/agent-types', async (importOriginal) => {
   const actual = await importOriginal<any>();
   return {

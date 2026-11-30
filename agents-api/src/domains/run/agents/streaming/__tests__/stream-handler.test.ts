@@ -84,6 +84,47 @@ describe('handleStreamGeneration', () => {
     vi.clearAllMocks();
   });
 
+  it('holds the JSON-mode card until output validation succeeds', async () => {
+    const calls: ParserCall[] = [];
+    setupStreamParserMock.mockReturnValue(makeMockParser(calls));
+    const output = { dataComponents: [{ id: 'card1', name: 'Card', props: { title: 'A' } }] };
+    const result = makeStreamResult({
+      fullStreamEvents: [
+        { type: 'tool-result' },
+        { type: 'text-delta', text: JSON.stringify(output).slice(0, -2) },
+        { type: 'finish', finishReason: 'stop' },
+      ],
+      partialOutputDeltas: [{ dataComponents: [{ id: 'card1' }] }],
+      output,
+    });
+
+    await handleStreamGeneration(baseCtx, result, 'session-1', 'context-1', 'validated');
+
+    expect(calls).toEqual([
+      { kind: 'tool-result' },
+      { kind: 'object', delta: output },
+      { kind: 'finalize' },
+    ]);
+  });
+
+  it('surfaces a JSON-mode validation error without emitting the invalid card', async () => {
+    const calls: ParserCall[] = [];
+    setupStreamParserMock.mockReturnValue(makeMockParser(calls));
+    const invalid = { dataComponents: [{ id: 'card1', name: 'Card', props: { title: 1 } }] };
+    const result = makeStreamResult({
+      fullStreamEvents: [{ type: 'text-delta', text: JSON.stringify(invalid) }],
+      partialOutputDeltas: [invalid],
+    });
+    Object.defineProperty(result, 'output', {
+      get: () => Promise.reject(new Error('Invalid card properties')),
+    });
+
+    await expect(
+      handleStreamGeneration(baseCtx, result, 'session-1', 'context-1', 'validated')
+    ).rejects.toThrow('Invalid card properties');
+    expect(calls).toEqual([]);
+  });
+
   describe('when hasStructuredOutput is true', () => {
     it('consumes both fullStream text-deltas and partialOutputStream deltas', async () => {
       const calls: ParserCall[] = [];

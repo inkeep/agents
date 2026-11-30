@@ -5,6 +5,8 @@ import type { AgentRunContext, ResolvedGenerationResponse } from '../agent-types
 import { resolveGenerationResponse } from '../agent-types';
 import { setupStreamParser } from './stream-parser';
 
+type StructuredStreamMode = boolean | 'validated';
+
 /**
  * Orchestrate the consumption of a streamText result for the live-wire path.
  *
@@ -27,7 +29,7 @@ export async function handleStreamGeneration(
   streamResult: StreamTextResult<ToolSet, any>,
   sessionId: string,
   contextId: string,
-  hasStructuredOutput: boolean
+  structuredStreamMode: StructuredStreamMode
 ): Promise<ResolvedGenerationResponse> {
   const parser = setupStreamParser(ctx, sessionId, contextId);
 
@@ -35,7 +37,7 @@ export async function handleStreamGeneration(
   // The model-token latch fires on the first raw fullStream text-delta below.
   const ttft = getTtftRecorder(sessionId);
 
-  if (hasStructuredOutput) {
+  if (structuredStreamMode === true) {
     const abort = new AbortController();
     try {
       await Promise.all([
@@ -53,14 +55,19 @@ export async function handleStreamGeneration(
       throw err;
     }
   } else {
-    await processStreamEvents(streamResult, parser, undefined, false, ttft);
+    await processStreamEvents(streamResult, parser, undefined, structuredStreamMode, ttft);
   }
 
-  await parser.finalize();
+  if (structuredStreamMode !== 'validated') await parser.finalize();
 
   const resolved = await resolveGenerationResponse(
     streamResult as unknown as Record<string, unknown>
   );
+
+  if (structuredStreamMode === 'validated' && resolved.output) {
+    await parser.processObjectDelta(resolved.output);
+    await parser.finalize();
+  }
 
   const collectedParts = parser.getCollectedParts();
   return {
@@ -98,7 +105,7 @@ export async function processStreamEvents(
   streamResult: StreamTextResult<ToolSet, any>,
   parser: IncrementalStreamParser,
   signal?: AbortSignal,
-  structuredOutputMode = false,
+  structuredOutputMode: StructuredStreamMode = false,
   ttft?: TtftRecorder
 ): Promise<void> {
   let stepMode: StepMode = 'unknown';
@@ -116,6 +123,7 @@ export async function processStreamEvents(
       case 'text-delta':
         // First raw model token of the interaction (first-write-wins).
         ttft?.recordModelToken();
+        if (structuredOutputMode === 'validated') break;
         if (structuredOutputMode) {
           if (stepMode === 'unknown') stepMode = classifyStepMode(event.text);
           if (stepMode === 'json') {

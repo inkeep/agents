@@ -70,9 +70,10 @@ patchedDependencies:
   babel-plugin-react-compiler@0.0.0-experimental-a8e64ef-20260402: patches/babel-plugin-react-compiler.patch
   babel-plugin-react-compiler@1.0.0: patches/babel-plugin-react-compiler@1.0.0.patch
   # Adds ZIP-based document (docx/xlsx/pptx/odt/ods/odp/pages/numbers/key) passthrough for
-  # Chat and Responses APIs. Patch authored against
-  # @ai-sdk/openai@3.0.7 (dist/index.mjs). Remove once upstream Vercel AI SDK supports office MIME types natively.
+  # Chat and Responses APIs. Each OpenAI adapter version has its own patch.
+  # Remove once the upstream AI SDK supports these MIME types.
   "@ai-sdk/openai@3.0.7": patches/@ai-sdk__openai@3.0.7.patch
+  "@ai-sdk/openai@3.0.144": patches/@ai-sdk__openai@3.0.144.patch
 
 overrides:
   # pnpm 11+ no longer reads package.json#pnpm, so this block is the only source

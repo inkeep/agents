@@ -15,7 +15,7 @@ You **must configure at least the base model** at the project level:
 export default defineConfig({
   models: {
     base: {
-      model: "anthropic/claude-sonnet-4-5",
+      model: "anthropic/claude-sonnet-4-6",
       providerOptions: { temperature: 0.7, maxOutputTokens: 2048 }
     }
   }
@@ -68,10 +68,10 @@ Each model type inherits independently through the project → agent → sub age
 
 | Provider | Example Models | API Key |
 |----------|----------------|---------|
-| **Anthropic** | `anthropic/claude-opus-4-8`<br/>`anthropic/claude-opus-4-7`<br/>`anthropic/claude-opus-4-6`<br/>`anthropic/claude-sonnet-4-6`<br/>`anthropic/claude-sonnet-4-5`<br/>`anthropic/claude-haiku-4-5` | `ANTHROPIC_API_KEY` |
-| **OpenAI** | `openai/gpt-5.5-pro`<br/>`openai/gpt-5.5`<br/>`openai/gpt-5.4-pro`<br/>`openai/gpt-5.4`<br/>`openai/gpt-5.4-mini`<br/>`openai/gpt-5.4-nano`<br/>`openai/gpt-5.2`<br/>`openai/gpt-5.1`<br/>`openai/gpt-4.1`<br/>`openai/gpt-4.1-mini`<br/>`openai/gpt-5`* | `OPENAI_API_KEY` |
+| **Anthropic** | `anthropic/claude-opus-5-5`<br/>`anthropic/claude-sonnet-5-5`<br/>`anthropic/claude-haiku-5-5`<br/>`anthropic/claude-sonnet-4-6`<br/>`anthropic/claude-opus-4-8`<br/>`anthropic/claude-opus-4-7`<br/>`anthropic/claude-opus-4-6`<br/>`anthropic/claude-haiku-4-5` | `ANTHROPIC_API_KEY` |
+| **OpenAI** | `openai/gpt-6.2-sol`<br/>`openai/gpt-6.1-terra`<br/>`openai/gpt-6-luna`<br/>`openai/gpt-5.5-pro`<br/>`openai/gpt-5.5`<br/>`openai/gpt-5.4-pro`<br/>`openai/gpt-5.4`<br/>`openai/gpt-5.4-mini`<br/>`openai/gpt-5.4-nano`<br/>`openai/gpt-5.2`<br/>`openai/gpt-5.1`<br/>`openai/gpt-4.1`<br/>`openai/gpt-4.1-mini`<br/>`openai/gpt-5`* | `OPENAI_API_KEY` |
 | **Azure OpenAI** | `azure/my-gpt4-deployment`<br/>`azure/my-gpt35-deployment` | `AZURE_API_KEY` |
-| **Google** | `google/gemini-3.1-pro-preview`<br/>`google/gemini-3.5-flash`<br/>`google/gemini-3.1-flash-lite`<br/>`google/gemini-2.5-pro`<br/>`google/gemini-2.5-flash`<br/>`google/gemini-2.5-flash-lite` | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| **Google** | `google/gemini-4-hydrogen`<br/>`google/gemini-4-neon`<br/>`google/gemini-3.5-flash-lite`<br/>`google/gemini-3.1-pro-preview`<br/>`google/gemini-3.5-flash`<br/>`google/gemini-3.1-flash-lite`<br/>`google/gemini-2.5-pro`<br/>`google/gemini-2.5-flash`<br/>`google/gemini-2.5-flash-lite` | `GOOGLE_GENERATIVE_AI_API_KEY` |
 | **OpenRouter** | `openrouter/anthropic/claude-sonnet-4-0`<br/>`openrouter/meta-llama/llama-3.1-405b` | `OPENROUTER_API_KEY` |
 | **Gateway** | `gateway/openai/gpt-4.1-mini` | `AI_GATEWAY_API_KEY` |
 | **NVIDIA NIM** | `nim/nvidia/llama-3.3-nemotron-super-49b-v1.5`<br/>`nim/nvidia/nemotron-4-340b-instruct` | `NIM_API_KEY` |
@@ -82,33 +82,25 @@ Each model type inherits independently through the project → agent → sub age
 
 ### Pinned vs Unpinned Models
 
-**Pinned models** include a specific date or version (e.g., `anthropic/claude-sonnet-4-20250514`) and always use that exact version.
-
-**Unpinned models** use generic identifiers (e.g., `anthropic/claude-sonnet-4-5`) and let the provider choose the latest version, which may change over time as providers update their models.
-
-```typescript
-models: {
-  base: {
-    model: "anthropic/claude-sonnet-4-5",  // Unpinned - provider chooses version
-    // vs
-    model: "anthropic/claude-sonnet-4-20250514"  // Pinned - exact version
-  }
-}
-```
+A dated model ID such as `openai/gpt-5.5-2026-04-23` pins an exact version. A provider alias such as `openai/gpt-5.5` can point to a different version over time. Providers publish the available aliases and versions.
 
 The TypeScript SDK also provides constants for common models:
 
 ```typescript
-import { Models } from "@inkeep/agents-sdk";
+import { OPENAI_MODELS } from "@inkeep/agents-sdk";
 
 models: {
   base: {
-    model: Models.ANTHROPIC_CLAUDE_SONNET_4_5,  // Type-safe constants
+    model: OPENAI_MODELS.GPT_6_2_SOL,
   }
 }
 ```
 
 </SkillRule>
+
+<Note>
+Anthropic scheduled the Claude Sonnet 4.5 retirement on its API for November 30, 2026. If your project uses `anthropic/claude-sonnet-4-5` or its dated ID, choose a supported model such as `anthropic/claude-sonnet-4-6`. See [Anthropic's model deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations).
+</Note>
 
 <SkillRule
   id="provider-options"
@@ -152,7 +144,7 @@ Constructor-level config (`baseURL`, `headers`, `resourceName`, `apiVersion`) is
 ```typescript
 models: {
   base: {
-    model: "anthropic/claude-sonnet-4-5",
+    model: "anthropic/claude-sonnet-4-6",
     providerOptions: {
       maxOutputTokens: 4096,
       temperature: 0.7,
@@ -210,12 +202,11 @@ models: {
 ```typescript
 models: {
   base: {
-    model: "anthropic/claude-sonnet-4-5",
+    model: "anthropic/claude-sonnet-4-6",
     providerOptions: {
       anthropic: {
-        thinking: { type: 'enabled', budgetTokens: 8000 }
-      },
-      temperature: 0.5
+        thinking: { type: "adaptive" }
+      }
     }
   }
 }
@@ -225,9 +216,8 @@ models: {
 ```json
 {
   "anthropic": {
-    "thinking": { "type": "enabled", "budgetTokens": 8000 }
-  },
-  "temperature": 0.5
+    "thinking": { "type": "adaptive" }
+  }
 }
 ```
 </Tab>
@@ -271,7 +261,7 @@ Each provider exposes reasoning through `providerOptions` (see the examples abov
 - **OpenAI** — `openai.reasoningEffort`
 - **Google** — `google.thinkingConfig.thinkingBudget`
 
-Whether a model reasons **by default** varies by provider and changes as models are updated — check the provider's own reference: [Anthropic extended thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking), [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning), and [Google thinking](https://ai.google.dev/gemini-api/docs/thinking). As a rule of thumb, Anthropic and OpenAI models start with reasoning off (opt-in), while many Google models have it on by default (opt-out). For guidance on *when* to disable reasoning, see [Tuning Agents](/guides/agent-engineering/tuning-agents#control-reasoning).
+Default reasoning behavior varies by model. Claude 5 models and GPT-6.2 Sol reason by default. To reduce reasoning on GPT-6.2 Sol, set `providerOptions.openai.reasoningEffort` to `'low'`. Sol rejects `'none'`. See [Tuning Agents](/guides/agent-engineering/tuning-agents#control-reasoning) and the provider guides for [Anthropic](https://platform.claude.com/docs/en/build-with-claude/extended-thinking), [OpenAI](https://developers.openai.com/api/docs/guides/reasoning), and [Google](https://ai.google.dev/gemini-api/docs/thinking).
 
 **Vercel AI Gateway:**
 
@@ -341,7 +331,7 @@ Custom OpenAI-compatible providers **require** a base URL to be specified in `pr
 
 ### Context Window Override
 
-For custom or unlisted models, you can explicitly specify the context window size:
+Inkeep uses a built-in input token limit for supported models. Set `providerOptions.contextWindowSize` to specify the input token limit for a custom model or override a built-in limit.
 
 <Tabs>
 <Tab title="TypeScript">
@@ -350,7 +340,7 @@ models: {
   base: {
     model: "custom/my-model",
     providerOptions: {
-      contextWindowSize: 100000,  // Context window in tokens
+      contextWindowSize: 100000,  // Maximum input tokens
       baseURL: "https://api.example.com/v1"
     }
   }
@@ -368,13 +358,10 @@ models: {
 </Tabs>
 
 <Note>
-The `contextWindowSize` option is useful when:
-- Using a custom model not in the built-in registry
-- The framework incorrectly detects the context window size
-- You want to artificially limit the context window for testing
-
-This affects compression triggers and oversized artifact detection (artifacts exceeding 30% of the context window).
+Automatic compression uses the smaller of the input token limit, including any override, and a fixed 300,000-token budget. An artifact is oversized when it exceeds 30% of the model's input token limit. See [Conversation Memory](/typescript-sdk/memory#how-compression-works) for compression triggers and fallback settings.
 </Note>
+
+Anthropic charges higher rates for [Claude Haiku 5.5 prompts over 100,000 tokens](https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing). Set `contextWindowSize` to `100000` on that model to start compression sooner.
 
 </SkillRule>
 
@@ -386,6 +373,8 @@ When the gateway is active, **Anthropic**, **OpenAI**, and **Google** models are
 
 For self-hosted deployments, you can [bring your own API keys](https://ai-sdk.dev/providers/ai-sdk-providers/ai-gateway#bring-your-own-key-byok) (BYOK) for any provider by configuring them in your Vercel AI Gateway team settings.
 
+Use the same provider model IDs shown above when Inkeep routes requests through the gateway automatically. For an explicit `gateway/` model ID, use the gateway's ID. For example, configure `gateway/anthropic/claude-sonnet-5.5` for Claude Sonnet 5.5. See the [Vercel AI Gateway model catalog](https://vercel.com/ai-gateway/models).
+
 ### Fallback Models
 
 Configure an ordered list of backup models that the gateway tries if the primary model fails or is unavailable:
@@ -395,7 +384,7 @@ Configure an ordered list of backup models that the gateway tries if the primary
 ```typescript
 models: {
   base: {
-    model: "anthropic/claude-sonnet-4-5",
+    model: "anthropic/claude-sonnet-5-5",
     fallbackModels: [
       "openai/gpt-5.2",
       "google/gemini-2.5-flash",
@@ -407,7 +396,7 @@ models: {
 <Tab title="JSON">
 ```json
 {
-  "model": "anthropic/claude-sonnet-4-5",
+  "model": "anthropic/claude-sonnet-5-5",
   "fallbackModels": [
     "openai/gpt-5.2",
     "google/gemini-2.5-flash"
@@ -417,9 +406,11 @@ models: {
 </Tab>
 </Tabs>
 
-If the primary model (`anthropic/claude-sonnet-4-5`) fails, the gateway automatically tries `openai/gpt-5.2`, then `google/gemini-2.5-flash`. If all models fail, the request errors.
+If the primary model (`anthropic/claude-sonnet-5-5`) fails, the gateway automatically tries `openai/gpt-5.2`, then `google/gemini-2.5-flash`. If all models fail, the request errors.
 
 Fallback models can be configured on any model slot (`base`, `structuredOutput`, `summarizer`). They inherit through the project → agent → sub agent hierarchy — even when a sub agent overrides the model itself, it still inherits `fallbackModels` from its parent unless it explicitly sets its own. All entries must use the `provider/model` format (e.g., `"openai/gpt-5.2"`).
+
+If a structured-output request has a Gemini fallback and the schema allows extra object properties, Inkeep delivers answer text and components after validation. Claude and OpenAI still receive the schema through their provider adapters.
 
 ### Allowed Providers
 
@@ -430,7 +421,7 @@ Restrict and prioritize which providers can serve requests. The order determines
 ```typescript
 models: {
   base: {
-    model: "claude-sonnet-4-5",
+    model: "anthropic/claude-sonnet-5-5",
     allowedProviders: ["bedrock", "anthropic"],
   }
 }
@@ -439,14 +430,14 @@ models: {
 <Tab title="JSON">
 ```json
 {
-  "model": "claude-sonnet-4-5",
+  "model": "anthropic/claude-sonnet-5-5",
   "allowedProviders": ["bedrock", "anthropic"]
 }
 ```
 </Tab>
 </Tabs>
 
-The gateway will try to serve the request via AWS Bedrock first. If Bedrock is unavailable, it falls back to Anthropic's direct API. When `allowedProviders` is set, the model string should omit the provider prefix (e.g., `"claude-sonnet-4-5"` instead of `"anthropic/claude-sonnet-4-5"`) since the gateway determines which provider to use.
+The gateway will try to serve the request via AWS Bedrock first. If Bedrock is unavailable, it falls back to Anthropic's direct API.
 
 Available providers include: `anthropic`, `openai`, `google`, `bedrock`, `azure`, `vertex`.
 
@@ -459,7 +450,7 @@ Both features can be used together. With this configuration, `allowedProviders` 
 ```typescript
 models: {
   base: {
-    model: "claude-sonnet-4-5",
+    model: "anthropic/claude-sonnet-5-5",
     allowedProviders: ["bedrock", "anthropic"],
     fallbackModels: ["openai/gpt-5.2", "google/gemini-2.5-flash"],
   }
@@ -480,7 +471,7 @@ models: {
     model: "gateway/openai/gpt-4.1",
     providerOptions: {
       gateway: {
-        models: ["openai/gpt-4.1", "anthropic/claude-sonnet-4-5"],
+        models: ["openai/gpt-4.1", "anthropic/claude-sonnet-5.5"],
       }
     }
   }
@@ -493,10 +484,10 @@ If you set both `fallbackModels` and `providerOptions.gateway.models`, `fallback
 
 ## CLI Defaults
 
-When using `inkeep init`, defaults are set based on your chosen provider:
+`npx @inkeep/create-agents` and `inkeep add --project` set model defaults based on your provider.
 
 | Provider | Base | Structured Output | Summarizer |
 |----------|------|-------------------|------------|
-| **Anthropic** | `claude-sonnet-4-5` | `claude-sonnet-4-5` | `claude-sonnet-4-5` |
+| **Anthropic** | `claude-sonnet-4-6` | `claude-sonnet-4-6` | `claude-sonnet-4-6` |
 | **OpenAI** | `gpt-5.2` | `gpt-4.1-mini` | `gpt-5.4-nano` |
 | **Google** | `gemini-2.5-flash` | `gemini-2.5-flash-lite` | `gemini-2.5-flash-lite` |

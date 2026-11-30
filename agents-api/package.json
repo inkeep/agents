@@ -80,7 +80,7 @@
     "@workflow/world-local": "^4.2.1",
     "@workflow/world-postgres": "^4.3.0",
     "@workflow/world-vercel": "^4.5.0",
-    "ai": "6.0.191",
+    "ai": "6.0.333",
     "ajv": "^8.18.0",
     "cron-parser": "^5.5.0",
     "drizzle-orm": "^0.45.2",
@@ -89,7 +89,6 @@
     "hono-pino": "^0.10.1",
     "jmespath": "^0.16.0",
     "jose": "^6.2.15",
-    "llm-info": "^1.0.69",
     "pg": "^8.16.3",
     "workflow": "4.6.0"
   },

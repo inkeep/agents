@@ -36,19 +36,6 @@ function isTextComponent(component: unknown): boolean {
  * SDK generation and emits the right wire events to the client. Uses the unified ArtifactParser
  * to resolve artifact:ref / artifact:create markers.
  *
- * ---------------------------------------------------------------------------
- * Structured-output streaming pipeline (Anthropic + Output.object())
- * ---------------------------------------------------------------------------
- *
- * Upstream producer: `streamText({ output: Output.object({ schema }), ...,
- *   providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } } })`
- *
- * The Anthropic provider option is load-bearing. Without `structuredOutputMode: 'jsonTool'`,
- * newer Claude models (Sonnet 4.5, Opus 4.5, Opus 4.1) use Anthropic's native structured-outputs
- * beta which assembles the entire JSON response server-side and returns it as a single text
- * block at the end — producing ~20 seconds of silence followed by one giant text-delta event.
- * Forcing the synthetic-tool path restores token-by-token streaming via input_json_delta events.
- *
  * Consumer path (in stream-handler.ts): both `fullStream` (raw text-delta events containing
  * JSON tokens) and `partialOutputStream` (pre-parsed object deltas) are consumed in parallel
  * and both feed `processObjectDelta` here. They're deduped by length: `_doProcessObjectDelta`'s

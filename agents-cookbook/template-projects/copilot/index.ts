@@ -6,7 +6,7 @@ export const chatToEditProject = project({
   name: 'Copilot',
   description: 'Mock copilot project for local development',
   models: {
-    base: { model: 'anthropic/claude-sonnet-4-5' },
+    base: { model: 'anthropic/claude-sonnet-4-6' },
   },
   agents: () => [chatToEditAgent],
 });

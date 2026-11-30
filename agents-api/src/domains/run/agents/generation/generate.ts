@@ -11,7 +11,7 @@ import {
 import type { Span } from '@opentelemetry/api';
 import { SpanStatusCode } from '@opentelemetry/api';
 import type { StepResult, ToolSet } from 'ai';
-import { generateText, Output, streamText } from 'ai';
+import { generateText, streamText } from 'ai';
 import { getLogger } from '../../../../logger';
 import type { StreamPart } from '../../artifacts/ArtifactParser';
 import { isInternalToolResultArtifactData } from '../../artifacts/internal-artifacts';
@@ -19,7 +19,6 @@ import type { MidGenerationCompressor } from '../../compression/MidGenerationCom
 import { emitWebhookEventFireAndForget } from '../../services/WebhookDeliveryService';
 import { agentSessionManager } from '../../session/AgentSession';
 import { getStreamHelper } from '../../stream/stream-registry';
-import { withJsonPostProcessing } from '../../utils/json-postprocessor';
 import { extractTextFromParts } from '../../utils/message-parts';
 import {
   buildStrippedPartsNote,
@@ -38,6 +37,7 @@ import { buildConversationHistory, buildInitialMessages } from './conversation-h
 import { configureModelSettings } from './model-config';
 import { formatFinalResponse } from './response-formatting';
 import { buildDataComponentsSchema } from './schema-builder';
+import { configureStructuredOutput } from './structured-output';
 import { getClientCurrentTime } from './system-prompt';
 import { loadToolsAndPrompts } from './tool-loading';
 
@@ -511,8 +511,32 @@ export async function runGenerate(
             )
           : sanitizedTools;
 
+        let dataComponentsSchema: z.ZodType<any> | null = null;
+        if (hasStructuredOutput) {
+          try {
+            dataComponentsSchema = buildDataComponentsSchema(ctx);
+          } catch (err) {
+            logger.error(
+              { err },
+              'Failed to build data components schema — continuing without structured output'
+            );
+          }
+        }
+
+        const structuredOutput = dataComponentsSchema
+          ? await configureStructuredOutput(
+              resolvedModelId,
+              z.object({ dataComponents: z.array(dataComponentsSchema) }),
+              modelSettings
+            )
+          : undefined;
+        const generationSystemPrompt = structuredOutput?.finalAnswerInstruction
+          ? `${systemPrompt}
+
+${structuredOutput.finalAnswerInstruction}`
+          : systemPrompt;
         const messages = await buildInitialMessages(
-          systemPrompt,
+          generationSystemPrompt,
           conversationHistory,
           effectiveUserMessage,
           compatibleFileParts,
@@ -535,18 +559,6 @@ export async function runGenerate(
 
         const shouldStream = ctx.isDelegatedAgent ? undefined : ctx.streamHelper;
 
-        let dataComponentsSchema: z.ZodType<any> | null = null;
-        if (hasStructuredOutput) {
-          try {
-            dataComponentsSchema = buildDataComponentsSchema(ctx);
-          } catch (err) {
-            logger.error(
-              { err },
-              'Failed to build data components schema — continuing without structured output'
-            );
-          }
-        }
-
         const baseConfig = buildBaseGenerationConfig(
           ctx,
           streamConfig,
@@ -556,91 +568,14 @@ export async function runGenerate(
           originalMessageCount,
           timeoutMs,
           contractToolChoice,
-          dataComponentsSchema ? 'structured_generation' : undefined
+          structuredOutput ? 'structured_generation' : undefined
         );
 
-        const generationConfig = dataComponentsSchema
+        const generationConfig = structuredOutput
           ? {
               ...baseConfig,
-              output: Output.object({
-                schema: z.object({
-                  dataComponents: z.array(dataComponentsSchema),
-                }),
-              }),
-              // ---------------------------------------------------------------------------
-              // Anthropic: force synthetic-tool path for token-level structured-output streaming
-              // ---------------------------------------------------------------------------
-              //
-              // Default behaviour ('auto' / 'outputFormat') on Claude Sonnet 4.5 / Opus 4.5 /
-              // Opus 4.1 routes through Anthropic's native structured-outputs beta
-              // (`output_format: { type: "json_schema" }`, beta header
-              // `structured-outputs-2025-11-13`). In streaming mode that path has a
-              // client-visible failure: the final structured JSON arrives as ONE giant
-              // text-delta event after 20+ seconds of silence post-tool-result, instead of
-              // token-by-token. We measured a single 3197-char text-delta in diagnostics.
-              //
-              // Root cause is in the Vercel AI SDK's `createOutputTransformStream`
-              // (ai/dist/index.mjs): the transform only publishes a text chunk when
-              // `parsePartialOutput` produces a new parseable result. For deeply nested
-              // schemas like `{ dataComponents: [...] }`, `parsePartialJson` can't produce a
-              // valid partial until the full JSON closes, so every intermediate text-delta is
-              // swallowed and the whole buffer is dumped at `finish-step`. Anthropic's HTTP
-              // API itself streams `text_delta` events fine — confirmed by Anthropic's own
-              // docs and Vercel's AI Gateway examples. Upgrading `ai` (6.0.14 → 6.0.168) and
-              // `@ai-sdk/anthropic` (3.0.7 → 3.0.71) does NOT fix this — the transform-gate
-              // has not changed upstream. Community tracking: vercel/ai#3422, #12427, #12298,
-              // #7220, #9351 (all open or recent, multiple reporters, no upstream fix).
-              //
-              // `structuredOutputMode: 'jsonTool'` forces the Anthropic provider's
-              // synthetic-tool fallback: instead of `output_format`, it injects a synthetic
-              // tool named "json" with `tool_choice: required` and streams tokens as
-              // `input_json_delta` → `text-delta` events. That path bypasses
-              // `createOutputTransformStream` entirely and gives us smooth token-level
-              // streaming of the final structured output.
-              //
-              // Known tradeoff: `tool_choice: required` prefills the assistant turn, so
-              // Claude does NOT emit pre-tool-call reasoning text ("Let me search..."). This
-              // is documented API behaviour in Anthropic's tool-use docs:
-              // "the API prefills the assistant message to force a tool to be used... models
-              //  will not emit a natural language response or explanation before tool_use
-              //  content blocks, even if explicitly asked to do so."
-              // We accept this loss because our existing data-operation wire events (tool_call,
-              // tool_result) still surface tool activity to the UI, and immediate streaming of
-              // the final answer is better UX than a long silent window.
-              //
-              // The alternative escape hatches all have significant cost:
-              //   - Keep `auto` and accept the 20s burst — worst UX overall.
-              //   - Drop `Output.object()` and parse JSON ourselves — loses API-enforced
-              //     schema validation (model could emit malformed JSON or wrong shape).
-              //   - Two-call architecture (streamText without `output` for reasoning + tool
-              //     calls, then generateObject/streamText with `output` for the structured
-              //     answer) — doubles API round-trips and complicates state management.
-              //
-              // Namespaced under `anthropic`, so other providers (OpenAI, Google, Bedrock)
-              // ignore this option completely. If those providers show similar structured-
-              // output buffering in the future, a sibling `providerOptions.<provider>` entry
-              // can be added without touching this one.
-              //
-              // References:
-              //   - @ai-sdk/anthropic@3.0.7 dist/index.js:744-750 (structuredOutputMode schema)
-              //   - @ai-sdk/anthropic@3.0.7 dist/index.js:2413-2477 (mode routing)
-              //   - @ai-sdk/anthropic@3.0.7 dist/index.js:2644 (tool_choice: required)
-              //   - ai@6.0.14 dist/index.mjs:5698-5758 (createOutputTransformStream gate)
-              //   - Anthropic docs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
-              //   - Anthropic tool_choice: https://docs.anthropic.com/en/docs/build-with-claude/tool-use
-              //   - vercel/ai#12427 (open, most recent reproduction)
-              //   - vercel/ai#9351 (community middleware workaround)
-              providerOptions: {
-                ...(baseConfig as { providerOptions?: Record<string, unknown> }).providerOptions,
-                anthropic: {
-                  ...((
-                    baseConfig as {
-                      providerOptions?: { anthropic?: Record<string, unknown> };
-                    }
-                  ).providerOptions?.anthropic ?? {}),
-                  structuredOutputMode: 'jsonTool',
-                },
-              },
+              output: structuredOutput.output,
+              providerOptions: structuredOutput.providerOptions,
             }
           : baseConfig;
 
@@ -649,11 +584,11 @@ export async function runGenerate(
           primaryModelSettings
         );
 
-        const nonStreamingConfig = withJsonPostProcessing(cachedGenerationConfig);
-
+        const structuredStreamMode = structuredOutput?.streamMode ?? false;
         logger.info(
           {
             hasStructuredOutput,
+            structuredStreamMode,
             shouldStream,
           },
           'Starting generation'
@@ -669,11 +604,11 @@ export async function runGenerate(
             streamResult,
             sessionId,
             contextId,
-            !!dataComponentsSchema
+            structuredStreamMode
           );
         } else {
           rawResponse = (await generateText(
-            nonStreamingConfig as Parameters<typeof generateText>[0]
+            cachedGenerationConfig as Parameters<typeof generateText>[0]
           )) as unknown as Record<string, unknown>;
         }
 

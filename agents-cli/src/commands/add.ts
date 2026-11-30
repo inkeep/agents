@@ -1,10 +1,14 @@
 import path from 'node:path';
 import * as p from '@clack/prompts';
-import { ANTHROPIC_MODELS, GOOGLE_MODELS, OPENAI_MODELS } from '@inkeep/agents-core';
+import {
+  ANTHROPIC_MODELS,
+  GOOGLE_MODELS,
+  OPENAI_MODELS,
+  type ProjectModels,
+} from '@inkeep/agents-core';
 import chalk from 'chalk';
 import { findUp } from 'find-up';
 import fs from 'fs-extra';
-import type { ModelSettings } from '../utils/model-config';
 import {
   type ContentReplacement,
   cloneTemplate,
@@ -25,7 +29,7 @@ export interface AddOptions {
   localPrefix?: string;
 }
 
-export const defaultGoogleModelConfigurations: ModelSettings = {
+export const defaultGoogleModelConfigurations: ProjectModels = {
   base: {
     model: GOOGLE_MODELS.GEMINI_2_5_FLASH,
   },
@@ -37,7 +41,7 @@ export const defaultGoogleModelConfigurations: ModelSettings = {
   },
 };
 
-export const defaultOpenaiModelConfigurations: ModelSettings = {
+export const defaultOpenaiModelConfigurations: ProjectModels = {
   base: {
     model: OPENAI_MODELS.GPT_5_2,
   },
@@ -49,15 +53,15 @@ export const defaultOpenaiModelConfigurations: ModelSettings = {
   },
 };
 
-export const defaultAnthropicModelConfigurations: ModelSettings = {
+export const defaultAnthropicModelConfigurations: ProjectModels = {
   base: {
-    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
+    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6,
   },
   structuredOutput: {
-    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
+    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6,
   },
   summarizer: {
-    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_5,
+    model: ANTHROPIC_MODELS.CLAUDE_SONNET_4_6,
   },
 };
 

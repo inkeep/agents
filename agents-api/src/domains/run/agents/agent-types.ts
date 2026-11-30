@@ -106,37 +106,54 @@ export interface ResolvedGenerationResponse {
  * `AI_NoObjectGeneratedError` is current; the bare form is kept as a safety
  * net for downgrades or upstream renames. Re-verify on AI SDK upgrades.
  */
-function isNoObjectGeneratedError(error: unknown): boolean {
+function isNoObjectGeneratedError(
+  error: unknown
+): error is Error & { name: 'AI_NoObjectGeneratedError' | 'NoObjectGeneratedError' } {
   if (!(error instanceof Error)) return false;
   return error.name === 'AI_NoObjectGeneratedError' || error.name === 'NoObjectGeneratedError';
 }
 
 /**
- * Build a debuggable, action-oriented description of why field resolution failed.
- * Routes by the cause's error name so message phrasing matches the actual failure
- * (no structured output emitted vs. emitted-but-unparseable vs. unrelated SDK fault).
+ * Build a hint from the failed field and SDK error. For JSON parse errors, the SDK's
+ * reply text distinguishes malformed structured output from an empty or prose reply.
  */
-function getResolutionHint(field: string, cause: unknown, toolCallNames: string[]): string {
+function getResolutionHint(
+  field: string,
+  cause: unknown,
+  finishReason: string,
+  toolCallNames: string[]
+): string {
   if (field !== 'output') {
     return `Resolving the "${field}" property of the AI SDK response failed. This is usually a streaming, network, or SDK-internal fault rather than a model problem.`;
   }
   const causeName = cause instanceof Error ? cause.name : '';
-  if (causeName === 'AI_NoObjectGeneratedError' || causeName === 'NoObjectGeneratedError') {
+  const noObjectGenerated = isNoObjectGeneratedError(cause);
+  const outputError = noObjectGenerated ? cause.cause : cause;
+  const outputErrorName = outputError instanceof Error ? outputError.name : '';
+  const parseFailed = outputErrorName.includes('ParseError');
+  if (
+    (!noObjectGenerated && parseFailed) ||
+    outputErrorName.includes('TypeValidationError') ||
+    outputErrorName.includes('ValidationError') ||
+    outputErrorName === 'ZodError'
+  ) {
+    return `The model response could not be parsed or did not match the expected Output.object() schema. This is usually a model failure — try simplifying the schema, splitting data components into smaller ones, or using a more capable model.`;
+  }
+  if (noObjectGenerated) {
+    const text = 'text' in cause && typeof cause.text === 'string' ? cause.text.trimStart() : '';
+    if (parseFailed && /^(?:\{|\[|```(?:json\b|\s*(?:\{|\[)))/i.test(text)) {
+      return finishReason === 'length'
+        ? 'The structured JSON response was truncated at the output limit. Increase providerOptions.maxOutputTokens or request a smaller response.'
+        : 'The model returned malformed structured JSON. Ask for one complete JSON object and remove any Markdown fences.';
+    }
+
     const nonRoutingTools = toolCallNames.filter(
       (n) => !n.startsWith(TRANSFER_TOOL_PREFIX) && !n.startsWith(DELEGATE_TOOL_PREFIX)
     );
     if (nonRoutingTools.length > 0) {
       return `The model called tool(s) [${nonRoutingTools.join(', ')}] but did not emit the structured object Output.object() expected. If this agent should answer with a tool call instead of data components, remove dataComponents from the agent or have the model transfer/delegate. To require data components, set outputContract.requireComponent.`;
     }
-    return `The model produced no structured output, no transfer, and no delegate call. The agent declares dataComponents but the model emitted text only — it ignored the structured-output instruction. To enforce structured output, set outputContract.requireComponent (forces a named component) or outputContract.allowText=false (forbids plain text).`;
-  }
-  if (
-    causeName.includes('ParseError') ||
-    causeName.includes('TypeValidationError') ||
-    causeName.includes('ValidationError') ||
-    causeName === 'ZodError'
-  ) {
-    return `The model produced output but it did not match the expected Output.object() schema. This is usually a model failure — try simplifying the schema, splitting data components into smaller ones, or using a more capable model.`;
+    return `The model did not return a valid structured response. To enforce structured output, set outputContract.requireComponent (forces a named component) or outputContract.allowText=false (forbids plain text).`;
   }
   return `Resolving the "output" property of the AI SDK response failed with ${causeName || 'a non-Error rejection'}. See the cause for details.`;
 }
@@ -226,7 +243,7 @@ export async function resolveGenerationResponse(
         ? String(finishReasonResult.value ?? 'unknown')
         : 'unresolved';
 
-    const hint = getResolutionHint(failedField, cause, toolCallNames);
+    const hint = getResolutionHint(failedField, cause, finishReason, toolCallNames);
     const causeName = cause instanceof Error ? cause.name : typeof cause;
     const causeMessage = cause instanceof Error ? cause.message : String(cause);
     const toolCallsRendered = toolCallNames.length > 0 ? `[${toolCallNames.join(',')}]` : '[]';

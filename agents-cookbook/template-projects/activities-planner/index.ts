@@ -9,7 +9,7 @@ export const myProject = project({
   name: 'Activities planner',
   description: 'Activities planner project template',
   models: {
-    base: { model: 'anthropic/claude-sonnet-4-5' },
+    base: { model: 'anthropic/claude-sonnet-4-6' },
   },
   agents: () => [activitiesPlannerAgent, friendlyAgent],
   tools: () => [weatherMcpTool, exaMcpTool],

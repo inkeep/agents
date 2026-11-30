@@ -312,7 +312,7 @@ When pushing, the CLI:
 
 ### `inkeep pull`
 
-Pull project configuration from the server and update all TypeScript files in your local project using LLM generation.
+Pull project configuration from the server and generate or update the corresponding TypeScript files locally. Use an authenticated Inkeep CLI profile for a remote instance.
 
 ```bash
 inkeep pull
@@ -327,8 +327,6 @@ inkeep pull
 - `--json` - Output project data as JSON instead of generating files
 - `--debug` - Enable debug logging
 - `--verbose` - Enable verbose logging
-- `--force` - Force regeneration even if no changes detected
-- `--introspect` - Completely regenerate all files from scratch (no comparison needed)
 - `--profile <name>` - Use a specific CLI profile (overrides the active profile)
 - `--quiet` - Suppress interactive prompts and extra logs
 - `--conflict-strategy <strategy>` - Auto-resolve merge conflicts: ours (keep local) or theirs (accept remote). Skips interactive prompts.
@@ -386,11 +384,10 @@ The pull command discovers and updates all TypeScript files in your project base
    - **Sub Agent files**: Updated with specific Sub Agent configurations
    - **Tool files**: Updated with specific tool definitions
    - **Other files**: Updated with full project context
-4. **LLM Generation**: Uses AI to maintain code structure while updating with latest data
 
 #### TypeScript Updates (Default)
 
-By default, the pull command updates your existing TypeScript files using LLM generation:
+By default, the pull command updates existing TypeScript files based on changes in the server configuration:
 
 1. **Context Preservation**: Maintains your existing code structure and patterns
 2. **Selective Updates**: Only updates relevant parts based on server configuration changes
@@ -428,12 +425,6 @@ inkeep pull --debug
 # Enable verbose logging
 inkeep pull --verbose
 
-# Force regeneration even if no changes detected
-inkeep pull --force
-
-# Completely regenerate all files from scratch
-inkeep pull --introspect
-
 # Generate environment-specific credentials
 inkeep pull --env production
 
@@ -464,46 +455,8 @@ inkeep pull --all
 1. Fetches all projects from the API for your tenant
 2. Categorizes each project as "existing" or "new":
    - **Existing**: Directory with `index.ts` already exists → uses smart comparison mode
-   - **New**: No local directory → uses introspect mode for fresh generation
-3. Processes each project sequentially
-
-**Output:**
-
-```
-🔄 Batch Pull: Sequential processing with smart comparison
-
-  • Existing projects: Smart comparison + AST merging + confirmation prompts
-  • New projects: Fresh generation with introspect mode
-
-Projects to pull:
-
-  Existing (smart comparison):
-    • My Agent (my-agent)
-  New (introspect):
-    • New Project (new-project)
-
-──────────────────────────────────────────────────────────
-[1/2] Pulling My Agent...
-  ✓ My Agent → ./my-agent
-
-──────────────────────────────────────────────────────────
-[2/2] Pulling New Project...
-  ✓ New Project → ./new-project
-
-════════════════════════════════════════════════════════════
-📊 Batch Pull Summary:
-  ✓ Succeeded: 2
-```
-
-#### Model Configuration
-
-The `inkeep pull` command automatically selects the best available model for LLM generation based on your API keys:
-
-1. **Anthropic Claude** (if `ANTHROPIC_API_KEY` is set): `claude-sonnet-4-5`
-2. **OpenAI GPT** (if `OPENAI_API_KEY` is set): `gpt-5.1`
-3. **Google Gemini** (if `GOOGLE_GENERATIVE_AI_API_KEY` is set): `gemini-2.5-flash`
-
-The models are used for intelligent content merging when updating modified components, ensuring your local customizations are preserved while incorporating upstream changes.
+   - **New**: Generates TypeScript files from the remote configuration
+3. Processes each project sequentially and reports the result
 
 #### Validation Process
 
@@ -545,14 +498,12 @@ The CLI will display specific differences between the generated and expected dat
   • Value mismatch at agents.my-agent.name: "Original Name" vs "Generated Name"
   • Missing tool in generated: tool-id
 
-⚠️  This indicates an issue with LLM generation or schema mappings.
 The generated files may not work correctly with `inkeep push`.
 ```
 
 **TypeScript generation fails:**
 
 - Ensure your network connectivity and API endpoints are correct
-- Check that your model provider credentials (if required by backend) are set up
 - Try using `--json` flag as a fallback to get the raw project data
 
 **Validation errors during pull:**

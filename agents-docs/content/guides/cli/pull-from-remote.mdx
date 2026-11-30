@@ -17,13 +17,6 @@ npm install -g @inkeep/agents-cli
 ```
 
 - A CLI profile configured and authenticated (only needed for remote deployments). If you haven't done this yet, follow the [Set up a CLI profile](/guides/cli/setup-profile) tutorial.
-- An LLM API key set as an environment variable. The pull command uses LLM generation to produce TypeScript files. Set one of the following:
-
-```bash
-export ANTHROPIC_API_KEY=your-key    # Recommended
-export OPENAI_API_KEY=your-key       # Alternative
-export GOOGLE_GENERATIVE_AI_API_KEY=your-key  # Alternative
-```
 
 ## Step 1: Choose your pull target
 
@@ -40,6 +33,10 @@ cd my-project
 ### Option B: Pull a new project from the remote instance
 
 If you don't have the project locally yet, you'll specify the project ID in the next step. The CLI creates a new directory for it automatically.
+
+<Note>
+The CLI stores one merge baseline per project ID. Pulling the same project by ID into another directory updates the baseline used by your existing checkout. If you already have a local copy, pull from that checkout.
+</Note>
 
 ## Step 2: Run the pull command
 
@@ -190,20 +187,6 @@ Each project is created as a subdirectory in the current directory. The CLI hand
 
 - **Existing projects** (local `index.ts` found): Uses smart comparison to merge changes
 - **New projects** (no local directory): Generates files from scratch
-
-### Force a full regeneration
-
-To regenerate all files from scratch, ignoring local changes:
-
-```bash
-inkeep pull --introspect
-```
-
-This bypasses the smart comparison and rebuilds every TypeScript file from the remote configuration. Use this when your local files are in a broken state or you want a clean slate that matches the remote instance exactly.
-
-<Note>
-The `--introspect` flag overwrites all local files. Commit or back up any local changes you want to keep before using it.
-</Note>
 
 ### Pull for a specific environment
 

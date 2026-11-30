@@ -9,7 +9,11 @@ import type { AgentRunContext } from '../agent-types';
 
 const logger = getLogger('Agent');
 
-export function buildDataComponentsSchema(ctx: AgentRunContext): z.ZodType<any> {
+export function buildDataComponentsSchema(
+  ctx: Pick<AgentRunContext, 'artifactComponents'> & {
+    config: Pick<AgentRunContext['config'], 'dataComponents'>;
+  }
+): z.ZodType<any> {
   const componentSchemas: z.ZodType<any>[] = [];
 
   ctx.config.dataComponents?.forEach((dc) => {

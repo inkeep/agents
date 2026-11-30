@@ -6,8 +6,6 @@ icon: LuBrain
 keywords: memory, context window, conversation history, message limits, token limits, delegation, tool results, images, media proxy
 ---
 
-import { CompressionModelsTable } from '../../src/components/compression-models-table';
-
 <SkillRule
   id="memory-overview"
   skills="typescript-sdk"
@@ -35,8 +33,7 @@ The system uses two approaches for managing conversation history:
 ### Intelligent Compression (Primary Method)
 When agents have a summarizer model configured (standard setup):
 - **Up to 10,000 messages**: Retrieves extensive conversation history to find compression summaries and make intelligent decisions
-- **No token limits**: Model-aware compression manages context based on each model's actual capabilities
-- **Dynamic optimization**: Automatically compresses when approaching model-specific thresholds (50% for conversation-level, 75-91% for sub-agent operations)
+- **Automatic compression**: Summarizes older conversation history and large tool results when the relevant compression threshold is reached
 
 ### Fixed Limits (Fallback Method)
 For agents without a summarizer model:
@@ -57,39 +54,40 @@ The compression system operates continuously, making intelligent decisions about
 
 <Steps>
   <Step>
-    **Context Monitoring**: System continuously monitors conversation size against model limits
+    **Monitor context size.** When the model's input token limit is known, the compression budget is the smaller of that limit and 300,000 tokens. The cap also applies when you set a [custom input limit](/typescript-sdk/models#context-window-override).
   </Step>
   <Step>
-    **Automatic Triggering**: Compression triggers at 50% of context window for conversation-level, or at model-aware thresholds (~75-91% depending on model size) for sub-agent generation
+    **Set the compression trigger.** The summarizer model determines when to compress conversation history. During a sub-agent run, the model generating the response determines when to compress.
   </Step>
   <Step>
     **Tool Result Archiving**: Large tool results are stored as artifacts and replaced with summary references
   </Step>
   <Step>
-    **AI Summarization**: Older conversation parts are summarized by AI while preserving key context
+    **Summarize the context.** Inkeep sends a separate request to the summarizer with an estimated input budget of 80% of that model's full input limit. If the limit is unknown, Inkeep uses 120,000 tokens for this calculation.
   </Step>
   <Step>
     **Fallback Protection**: If compression is unavailable, system falls back to fixed message and token limits
   </Step>
 </Steps>
 
+For models without a known or configured input token limit, both types of compression trigger at 100,000 tokens by default. Self-hosted deployments can adjust this fallback with `AGENTS_COMPRESSION_HARD_LIMIT` (120,000 by default) and `AGENTS_COMPRESSION_SAFETY_BUFFER` (20,000 by default). The trigger is the hard limit minus the safety buffer.
+
 ### Model-Specific Behavior
 
-Different models have different context windows, and compression adapts accordingly:
-
-<CompressionModelsTable />
+- **GPT-6.2 Sol** has a 922,000-token input limit, so its compression budget is capped at 300,000 tokens. That gives a history trigger of 135,000 tokens and a mid-generation trigger of 249,000 tokens.
+- **GPT-5.2 Pro** has a 272,000-token input limit. That gives a history compression trigger of 122,400 tokens and a mid-generation trigger of 225,760 tokens.
 
 ### Compression Types
 
 #### Conversation-Level Compression
-- **Trigger**: When conversation reaches 50% of model's context window
+- Compression **triggers** at about 45% of the summarizer model's compression budget when its input limit is known.
 - **Action**: Compresses entire conversation history into summary + artifacts
 - **Use Case**: Long conversations with extensive history
 
-**Example**: You have a 20-message conversation about planning a software project. The conversation includes requirements gathering, architecture discussions, and code reviews. When it hits the 50% threshold, the system creates a summary like "User discussed project requirements for e-commerce platform, decided on microservices architecture, reviewed authentication flow..." and stores detailed tool outputs as artifacts.
+**Example**: You have a 20-message conversation about planning a software project. The conversation includes requirements gathering, architecture discussions, and code reviews. When it reaches the compression trigger, the system creates a summary like "User discussed project requirements for e-commerce platform, decided on microservices architecture, reviewed authentication flow..." and stores detailed tool outputs as artifacts.
 
 #### Sub-Agent Generation Compression  
-- **Trigger**: During sub-agent execution when tool results exceed model-aware limits (75-91% depending on model size)
+- With a known input limit, compression **triggers** at about 75% of the budget below 100,000 tokens and about 83% from 100,000 tokens up.
 - **Action**: Compresses generated tool results while preserving original context
 - **Use Case**: Sub-agents performing many tool operations during generation
 
@@ -99,7 +97,7 @@ Different models have different context windows, and compression adapts accordin
 3. Check dependencies (long lists)
 4. Analyze configurations (verbose JSON)
 
-When these tool results fill up the context window, the system compresses them into: "Analyzed 15 files, found 3 SQL injection risks in auth.py, 2 XSS vulnerabilities in templates..." while keeping the original conversation and task intact.
+When the context reaches the compression trigger, the system compresses the tool results into: "Analyzed 15 files, found 3 SQL injection risks in auth.py, 2 XSS vulnerabilities in templates..." while keeping the original conversation and task intact.
 
 <Note>
   Compression happens automatically and transparently. Your agents will continue to work normally even with compressed conversations, as the system preserves all essential context and provides artifact references for detailed information.

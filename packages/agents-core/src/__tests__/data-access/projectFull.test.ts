@@ -5,9 +5,11 @@ import {
   createFullProjectServerSide,
   deleteFullProject,
   getFullProject,
+  getFullProjectWithRelationIds,
   updateFullProjectServerSide,
 } from '../../data-access/manage/projectFull';
 import type { AgentsManageDatabaseClient } from '../../db/manage/manage-client';
+import { projects } from '../../db/manage/manage-schema';
 import type { AgentsRunDatabaseClient } from '../../db/runtime/runtime-client';
 import { createTestOrganization } from '../../db/runtime/test-runtime-client';
 import type { FullProjectDefinition } from '../../types/entities';
@@ -314,6 +316,29 @@ Always include weather safety guidance.`,
         expect(result.name).toBe(projectData.name);
         expect(result.description).toBe(projectData.description);
       }
+    });
+
+    it('returns Sonnet 4.6 for a stored project without model settings', async () => {
+      const projectId = `project-${generateId()}`;
+      const timestamp = new Date().toISOString();
+      await db.insert(projects).values({
+        id: projectId,
+        tenantId,
+        name: 'Project Without Models',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+
+      const result = await getFullProjectWithRelationIds(db)({
+        scopes: { tenantId, projectId },
+      });
+
+      const defaultModel = { model: 'anthropic/claude-sonnet-4-6' };
+      expect(result?.models).toEqual({
+        base: defaultModel,
+        structuredOutput: defaultModel,
+        summarizer: defaultModel,
+      });
     });
 
     it('should return null for non-existent project', async () => {

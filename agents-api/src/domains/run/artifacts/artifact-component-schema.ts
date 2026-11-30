@@ -18,6 +18,7 @@ export class ArtifactReferenceSchema {
   // Standard artifact props schema - single source of truth
   private static readonly ARTIFACT_PROPS_SCHEMA = {
     type: 'object',
+    additionalProperties: false,
     properties: {
       artifact_id: {
         type: 'string',
@@ -75,10 +76,11 @@ export class ArtifactCreateSchema {
       // Use SchemaProcessor to enhance the component's unified props schema with JMESPath guidance
       const enhancedSchema: JSONSchema.BaseSchema = component.props
         ? SchemaProcessor.enhanceSchemaWithJMESPathGuidance(component.props)
-        : { type: 'object', properties: {} };
+        : { type: 'object', properties: {}, additionalProperties: false };
 
       const propsSchema = {
         type: 'object',
+        additionalProperties: false,
         properties: {
           artifact_id: {
             type: 'string',
@@ -124,10 +126,11 @@ export class ArtifactCreateSchema {
       // Use SchemaProcessor to enhance the component's unified props schema with JMESPath guidance
       const enhancedSchema: JSONSchema.BaseSchema = component.props
         ? SchemaProcessor.enhanceSchemaWithJMESPathGuidance(component.props)
-        : { type: 'object', properties: {} };
+        : { type: 'object', properties: {}, additionalProperties: false };
 
       const propsSchema: JSONSchema.BaseSchema = {
         type: 'object',
+        additionalProperties: false,
         properties: {
           artifact_id: {
             type: 'string',

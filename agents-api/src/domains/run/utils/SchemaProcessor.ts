@@ -291,6 +291,7 @@ export class SchemaProcessor {
 
         return {
           type: 'object',
+          additionalProperties: false,
           properties: transformedProperties,
           required: obj.required || [],
           description: `${obj.description || 'Object containing JMESPath selectors'} - Each property should be a selector RELATIVE to the base_selector`,
