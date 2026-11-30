@@ -41,13 +41,11 @@ Defaults differ by provider, so know what you're starting from:
 
 Providers change their defaults over time — confirm against the provider's current docs. See [Provider Options](/typescript-sdk/models#provider-options) for the exact syntax per provider.
 
-## Anthropic prompt caching is on by default
+## Prompt caching is on by default
 
-Inkeep enables Anthropic prompt caching automatically, on the main agent generation call. The stable prompt prefix (tool definitions plus the system prompt) is reused across turns at the provider's reduced cache-read rate, which cuts cost for most agentic workflows where a sub agent takes several steps (multiple tool calls in a turn). Other call sites (status updates, distillation) get only whatever caching the provider applies automatically. **No configuration is required.**
+For main agent generation, Inkeep enables Gateway automatic caching and marks stable prompt blocks for Claude and GPT-6 on supported direct and Gateway routes. Reusing a prefix across turns can reduce input costs when a sub agent makes multiple tool calls. Other calls, such as status updates and distillation, rely on any caching the provider applies automatically.
 
-<Note>
-If you ever need to confirm: prompt caching is enabled by default — you don't need to turn it on. See [Prompt Caching](/guides/observability/prompt-caching) to observe cache hits and to control it.
-</Note>
+See [Prompt Caching](/guides/observability/prompt-caching) for the defaults by provider, deployment controls, and how to observe cache hits.
 
 ## Constrain responses with output contracts
 

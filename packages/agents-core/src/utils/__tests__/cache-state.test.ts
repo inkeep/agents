@@ -54,10 +54,10 @@ describe('deriveCacheState', () => {
     );
   });
 
-  it('returns NOT-SUPPORTED-BY-PROVIDER even when markers/cache_read look HIT-like', () => {
+  it('returns HIT from positive cache reads before checking provider support', () => {
     expect(
       deriveCacheState({ markerCount: 1, cacheRead: 8000, providerSupportsCaching: false })
-    ).toBe('NOT-SUPPORTED-BY-PROVIDER');
+    ).toBe('HIT');
   });
 
   it('defaults providerSupportsCaching to true when omitted', () => {

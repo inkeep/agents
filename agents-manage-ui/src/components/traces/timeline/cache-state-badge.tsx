@@ -1,72 +1,42 @@
 'use client';
 
-import { Ban, Check, CircleOff, Minus } from 'lucide-react';
-import type { ComponentType, SVGProps } from 'react';
+import { Check, Database } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import type { CacheState } from '@/constants/signoz';
 
-type BadgeVariant = 'success' | 'error' | 'warning' | 'code';
+const CACHE_HIT = {
+  state: 'HIT',
+  variant: 'success',
+  Icon: Check,
+  label: 'HIT',
+  ariaLabel: 'Cache hit',
+  tooltip: 'Input tokens served from provider cache',
+} as const;
 
-interface VariantConfig {
-  variant: BadgeVariant;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
-  label: string;
-  ariaLabel: string;
-  tooltip: string;
-}
-
-const STATE_CONFIG: Record<CacheState, VariantConfig> = {
-  HIT: {
-    variant: 'success',
-    Icon: Check,
-    label: 'HIT',
-    ariaLabel: 'Cache hit',
-    tooltip: 'Input tokens served from provider cache',
-  },
-  MISS: {
-    variant: 'warning',
-    Icon: Minus,
-    label: 'MISS',
-    ariaLabel: 'Cache miss',
-    tooltip: 'Input tokens were not served from the provider cache',
-  },
-  'NOT-ATTEMPTED': {
-    variant: 'code',
-    Icon: CircleOff,
-    label: 'Skipped',
-    ariaLabel: 'Cache not attempted',
-    tooltip: 'No cache markers attached to this call',
-  },
-  'NOT-SUPPORTED-BY-PROVIDER': {
-    variant: 'code',
-    Icon: Ban,
-    label: 'N/A',
-    ariaLabel: 'Cache not supported by provider',
-    tooltip: 'Provider does not support prompt caching for this model',
-  },
-};
+const CACHE_WRITTEN = {
+  state: 'WRITTEN',
+  variant: 'code',
+  Icon: Database,
+  label: 'Cache written',
+  ariaLabel: 'Cache written',
+  tooltip: 'Input tokens written to provider cache',
+} as const;
 
 interface CacheStateBadgeProps {
-  state: CacheState | undefined;
   readTokens?: number;
   writeTokens?: number;
   className?: string;
 }
 
 export function CacheStateBadge({
-  state,
-  readTokens,
-  writeTokens,
+  readTokens = 0,
+  writeTokens = 0,
   className,
 }: CacheStateBadgeProps) {
-  const resolvedState: CacheState = state ?? 'NOT-ATTEMPTED';
-  const config = STATE_CONFIG[resolvedState];
+  const config = readTokens > 0 ? CACHE_HIT : writeTokens > 0 ? CACHE_WRITTEN : null;
+  if (!config) return null;
 
-  const counts =
-    readTokens != null || writeTokens != null
-      ? `${(readTokens ?? 0).toLocaleString()} read / ${(writeTokens ?? 0).toLocaleString()} write`
-      : null;
+  const counts = `${readTokens.toLocaleString()} read / ${writeTokens.toLocaleString()} write`;
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -76,12 +46,8 @@ export function CacheStateBadge({
             variant={config.variant}
             className={className}
             tabIndex={0}
-            aria-label={
-              counts
-                ? `${config.ariaLabel} — ${config.tooltip} (${counts})`
-                : `${config.ariaLabel} — ${config.tooltip}`
-            }
-            data-cache-state={resolvedState}
+            aria-label={`${config.ariaLabel}. ${config.tooltip} (${counts})`}
+            data-cache-state={config.state}
           >
             <config.Icon aria-hidden="true" />
             {config.label}
@@ -89,7 +55,7 @@ export function CacheStateBadge({
         </TooltipTrigger>
         <TooltipContent>
           <div>{config.tooltip}</div>
-          {counts && <div className="mt-0.5 font-mono text-xs opacity-80">{counts}</div>}
+          <div className="mt-0.5 font-mono text-xs opacity-80">{counts}</div>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

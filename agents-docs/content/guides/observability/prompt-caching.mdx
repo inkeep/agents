@@ -1,52 +1,42 @@
 ---
 title: Prompt Caching
-description: How Inkeep caches Anthropic prompt prefixes by default, how to observe cache behavior, and how to control it
+description: How Inkeep caches stable prompt prefixes, reports cache hits, and lets you control caching
 sidebarTitle: Prompt Caching
 icon: LuDatabaseZap
 keywords: prompt caching, cache, cache hit, cache read, cost, Anthropic, observability, INKEEP_PROMPT_CACHING_ENABLED
 ---
 
-Inkeep enables Anthropic prompt caching by default for the main agent generation call. Caching lets the provider reuse a previously sent prompt prefix (the tool definitions plus the system prompt) instead of reprocessing it on every turn, so repeated input tokens are billed at the provider's reduced cache-read rate. No configuration is required — caching is on out of the box, and its effect is visible on the conversation trace timeline and the cost dashboard.
+Inkeep enables prompt caching by default for the main agent generation call. Caching lets the provider reuse a previously sent prompt prefix (such as tool definitions, system instructions, and conversation history) instead of reprocessing it on every turn, so repeated input tokens are billed at the provider's reduced cache-read rate. No configuration is required — caching is on out of the box, and its effect is visible on the conversation trace timeline and the cost dashboard.
 
 <Note>
-Inkeep currently attaches caching only to the **main agent generation** call. Other call sites (status updates, distillation, artifact metadata) get whatever automatic caching the provider already offers. Savings depend on workload: prefixes that stay stable across turns within the cache window are reused, while per-turn unique content (such as retrieval payloads) is never cacheable.
+Inkeep currently attaches caching only to the **main agent generation** call. Other call sites (status updates, distillation, artifact metadata) get whatever automatic caching the provider already offers. Savings depend on how much of the prompt stays unchanged across requests within the cache window.
 </Note>
 
 ## How it works
 
-Caching attaches at the model call based on how the agent routes to Anthropic:
+- **Vercel AI Gateway.** Inkeep sets `providerOptions.gateway.caching` to `'auto'` by default. This tells Gateway to place markers for explicit-caching providers such as Anthropic. OpenAI and Google handle implicit caching themselves. See [Gateway provider behavior](https://vercel.com/docs/ai-gateway/models-and-providers/automatic-caching#provider-behavior).
+- **Claude.** Through Gateway, Inkeep also uses `providerOptions.anthropic.cacheControl` to mark the end of the stable system block. For direct Anthropic requests, Inkeep uses the same option on the system instructions and the latest retained history block, when present.
+- **GPT-6.** Inkeep uses `providerOptions.openai.promptCacheBreakpoint` to mark the end of the stable system block for direct and Gateway requests. If your Gateway fallback list includes a pre-GPT-6 OpenAI model, Inkeep skips its breakpoint and OpenAI handles caching implicitly by default.
 
-- **Gateway mode** (routing through the Vercel AI Gateway): Inkeep sets `providerOptions.gateway.caching: 'auto'`. The gateway places a single cache marker covering the `tools` + `system` wire prefix.
-- **Direct mode** (routing directly to Anthropic): Inkeep sets `providerOptions.anthropic.cacheControl: { type: 'ephemeral' }` on the **system message**, which caches the same `tools` + `system` prefix.
+Marking the stable system block lets the provider reuse it when conversation-specific context changes.
 
-Both modes use Anthropic's default 5-minute ephemeral cache. The first turn writes the prefix to the cache (a cache-creation cost), and subsequent turns within the window read it back at the reduced rate.
+The provider sets the cache lifetime and prices. Claude uses a five-minute cache by default. GPT-6 uses a 30-minute cache by default. A later request can read matching content at the reduced input rate while the entry is available.
 
 <Note>
-Caching only applies above the provider's minimum cacheable prefix size (1,024 tokens for Claude Sonnet 4.5/4.6; 4,096 tokens for Claude Haiku 4.5 and Opus 4.5+). Calls below that floor are simply not cached — eligibility is delegated to the provider, not enforced by Inkeep.
+Each cacheable prefix must meet the provider's minimum length. On the Claude API, Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5 require at least 512 tokens. Other Claude limits vary by model and platform. GPT-6 requires at least 1,024 visible input tokens. See [Anthropic's model-specific minimums](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations) and [OpenAI's prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching#how-caching-works).
 </Note>
-
-## Cache states
-
-Every LLM generation span carries cache telemetry, from which Inkeep derives one of five cache states per call:
-
-| State | Meaning |
-|-------|---------|
-| **HIT** | Caching was attempted and the provider served tokens from cache — the win condition. |
-| **MISS-expected** | Caching was attempted but the prompt prefix changed since the last call, so no cache read happened. Normal on the first turn or after a prefix change. |
-| **MISS-regression** | Caching was attempted and the prefix was unchanged, yet nothing was read from cache. The actionable alarm state — something broke cross-turn caching. |
-| **NOT-ATTEMPTED** | No cache markers were attached (for example, the prefix was below the provider floor, or caching is disabled). |
-| **NOT-SUPPORTED-BY-PROVIDER** | The routed provider does not support marker-based caching. |
 
 ## Observe cache behavior
 
 ### Conversation trace timeline
 
-In the Manage UI, open a conversation's trace timeline. Each LLM call row shows a cache-state badge next to its per-call cost. The badge encodes state through an icon, a label, and a color variant (not color alone):
+In the Manage UI, open a conversation's trace timeline to see cache badges next to LLM call costs. Inkeep uses the reported token counts for every model and provider.
 
-- **HIT** renders as a success badge
-- **MISS-regression** renders as an error badge — the one state worth investigating
-- **MISS-expected** renders as a warning badge
-- **NOT-ATTEMPTED** and **NOT-SUPPORTED-BY-PROVIDER** share a neutral badge, distinguished by label and tooltip
+| Badge | When it appears |
+|-------|-----------------|
+| **HIT** | The provider reports a positive cache-read token count. |
+| **Cache written** | The provider reports a positive cache-write token count and the read count is zero or missing. |
+| No badge | Both counts are zero or missing. |
 
 ### Cost dashboard
 
@@ -56,7 +46,7 @@ The cost dashboard includes a **Cost by Cache Participation** breakdown table al
 
 ### Disable globally with an environment variable
 
-Set `INKEEP_PROMPT_CACHING_ENABLED` to turn Inkeep-attached caching off across the deployment — useful for A/B testing caching versus no caching, or for self-hosters who want to opt out.
+Set `INKEEP_PROMPT_CACHING_ENABLED` to `false` to stop Inkeep from adding Gateway caching options or Claude and GPT-6 cache markers across the deployment. Providers can still cache implicitly.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -68,16 +58,14 @@ INKEEP_PROMPT_CACHING_ENABLED=false
 ```
 
 <Note>
-This variable is parsed as a boolean (Zod's `stringbool`). Caching is **disabled** by any case-insensitive falsy value: `false`, `0`, `no`, `off`, `n`, or `disabled`. Truthy values (`true`, `1`, `yes`, `on`, `y`, `enabled`) or leaving it unset keep caching **enabled**, and any other value is rejected at startup.
+Case-insensitive falsy values (`false`, `0`, `no`, `off`, `n`, `disabled`) disable Inkeep-attached caching. Truthy values (`true`, `1`, `yes`, `on`, `y`, `enabled`) or leaving the variable unset keep it enabled. Other values are rejected at startup.
 </Note>
 
 ### Override per agent with providerOptions
 
-Inkeep attaches its caching default only when an agent has not set one itself: `providerOptions.gateway.caching` in gateway mode, or per-message `providerOptions.anthropic.cacheControl` on system messages in direct (Anthropic) mode. If an agent supplies its own non-null value, Inkeep preserves it instead of overriding it.
+Inkeep preserves a non-null `providerOptions.gateway.caching` setting. When Inkeep marks a prompt block, it preserves any non-null `anthropic.cacheControl` or `openai.promptCacheBreakpoint` already attached to that block. A `null` value leaves the Inkeep default in place.
 
-<Warning>
-There is no clean per-agent **off** switch today, in either gateway or direct mode. In direct mode, setting `cacheControl: null` in an agent's model config does not disable caching: Inkeep attaches `cacheControl` to system messages, and a null value falls back to the default regardless. The gateway's `caching` option likewise has no per-agent off value. To disable Inkeep-attached caching, use the `INKEEP_PROMPT_CACHING_ENABLED` deployment kill switch. A productized per-agent caching control is planned for a future release.
-</Warning>
+Inkeep skips its GPT-6 breakpoint for custom OpenAI endpoints or when you set `providerOptions.openai.promptCacheOptions.mode` to `'explicit'`. In explicit mode, OpenAI uses only the breakpoints you provide.
 
 ## Scope and limitations
 

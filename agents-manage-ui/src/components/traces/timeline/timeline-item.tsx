@@ -279,7 +279,6 @@ export function TimelineItem({
               {(activity.type === ACTIVITY_TYPES.AI_GENERATION ||
                 activity.type === ACTIVITY_TYPES.AI_MODEL_STREAMED_TEXT) && (
                 <CacheStateBadge
-                  state={activity.cacheState}
                   readTokens={activity.cacheReadTokens}
                   writeTokens={activity.cacheCreationTokens}
                   className="flex-shrink-0"

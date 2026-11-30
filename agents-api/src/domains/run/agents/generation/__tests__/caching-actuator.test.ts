@@ -160,7 +160,7 @@ describe('attachPromptCaching', () => {
       expect(result.providerOptions.anthropic).toEqual({ structuredOutputMode: 'jsonTool' });
     });
 
-    it('does NOT mutate messages in gateway mode', () => {
+    it('leaves a single system message unmarked in gateway mode', () => {
       const sysMsg = { role: 'system', content: 'sys' };
       const config = { messages: [sysMsg] };
 
@@ -545,9 +545,122 @@ describe('attachPromptCaching', () => {
       ],
     });
 
-    it('merges two leading system blocks into one on gateway routes', () => {
+    it.each([
+      {
+        model: 'anthropic/claude-opus-5-5',
+        gateway: true,
+        providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+      },
+      {
+        model: 'gateway/anthropic/claude-opus-5.5',
+        gateway: true,
+        providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+      },
+      {
+        model: 'openai/gpt-6.2-sol',
+        gateway: true,
+        providerOptions: { openai: { promptCacheBreakpoint: { mode: 'explicit' } } },
+      },
+      {
+        model: 'gateway/openai/gpt-6.2-sol',
+        gateway: true,
+        providerOptions: { openai: { promptCacheBreakpoint: { mode: 'explicit' } } },
+      },
+      {
+        model: 'openai/gpt-6.1-terra',
+        gateway: false,
+        providerOptions: { openai: { promptCacheBreakpoint: { mode: 'explicit' } } },
+      },
+    ])('marks only the stable system block for $model', ({ model, gateway, providerOptions }) => {
+      if (gateway) process.env.AI_GATEWAY_API_KEY = 'test-key';
+      const config = twoSystemBlocks();
+
+      const result = attachPromptCaching(config, { model });
+
+      expect(result.messages).toEqual([
+        { ...config.messages[0], providerOptions },
+        ...config.messages.slice(1),
+      ]);
+      if (gateway) expect(result).toHaveProperty('providerOptions.gateway.caching', 'auto');
+    });
+
+    it('keeps the breakpoint with GPT-6 and non-OpenAI fallbacks', () => {
       process.env.AI_GATEWAY_API_KEY = 'test-key';
-      const result = attachPromptCaching(twoSystemBlocks(), makeGatewayRoutedSettings()) as {
+      const config = {
+        ...twoSystemBlocks(),
+        providerOptions: {
+          gateway: { models: ['openai/gpt-6-luna', 'anthropic/claude-opus-5.5'] },
+        },
+      };
+
+      const result = attachPromptCaching(config, { model: 'openai/gpt-6.2-sol' });
+
+      expect(result.messages[0]).toHaveProperty('providerOptions.openai.promptCacheBreakpoint', {
+        mode: 'explicit',
+      });
+      expect(result.messages[1]).toBe(config.messages[1]);
+    });
+
+    it.each([
+      {
+        title: 'an older OpenAI fallback',
+        providerOptions: { gateway: { models: ['openai/gpt-5.2'] } },
+        settings: { model: 'openai/gpt-6.2-sol' },
+      },
+      {
+        title: 'an older OpenAI fallback with the gateway prefix',
+        providerOptions: { gateway: { models: ['gateway/openai/gpt-5.2'] } },
+        settings: { model: 'openai/gpt-6.2-sol' },
+      },
+      {
+        title: 'a custom OpenAI endpoint',
+        providerOptions: undefined,
+        settings: {
+          model: 'openai/gpt-6.2-sol',
+          providerOptions: { baseURL: 'https://example.test/v1' },
+        },
+      },
+      {
+        title: 'a custom OpenAI endpoint configured with baseUrl',
+        providerOptions: undefined,
+        settings: {
+          model: 'openai/gpt-6.2-sol',
+          providerOptions: { baseUrl: 'https://example.test/v1' },
+        },
+      },
+      {
+        title: 'caller-controlled explicit mode',
+        providerOptions: { openai: { promptCacheOptions: { mode: 'explicit' } } },
+        settings: { model: 'openai/gpt-6.2-sol' },
+      },
+    ])('does not add an OpenAI breakpoint with $title', ({ providerOptions, settings }) => {
+      process.env.AI_GATEWAY_API_KEY = 'test-key';
+      const result = attachPromptCaching(
+        { ...twoSystemBlocks(), ...(providerOptions && { providerOptions }) },
+        settings
+      );
+
+      expect(result.messages).toEqual([
+        { role: 'system', content: 'STABLE (Sub-block A)PER-CONVERSATION (Sub-block B+C)' },
+        { role: 'user', content: 'current' },
+      ]);
+    });
+
+    it('leaves stable-prefix markers off when Inkeep caching is disabled', () => {
+      process.env.AI_GATEWAY_API_KEY = 'test-key';
+      refs.envMock.INKEEP_PROMPT_CACHING_ENABLED = false;
+      const result = attachPromptCaching(twoSystemBlocks(), makeGatewayRoutedSettings());
+
+      expect(result.messages).toEqual([
+        { role: 'system', content: 'STABLE (Sub-block A)PER-CONVERSATION (Sub-block B+C)' },
+        { role: 'user', content: 'current' },
+      ]);
+      expect(result).not.toHaveProperty('providerOptions.gateway.caching');
+    });
+
+    it('merges two leading system blocks into one for older OpenAI models on gateway', () => {
+      process.env.AI_GATEWAY_API_KEY = 'test-key';
+      const result = attachPromptCaching(twoSystemBlocks(), { model: 'openai/gpt-4o' }) as {
         messages: Array<{ role: string; content: string }>;
       };
       expect(result.messages.filter((m) => m.role === 'system')).toHaveLength(1);
