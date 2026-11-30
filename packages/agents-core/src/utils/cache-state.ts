@@ -49,10 +49,10 @@ export function deriveCacheState({
   cacheRead,
   providerSupportsCaching = true,
 }: DeriveCacheStateInput): CacheState {
-  if (!providerSupportsCaching) return 'NOT-SUPPORTED-BY-PROVIDER';
   // A cache read is definitive proof of a HIT — you cannot read what was never cached — so it wins
   // over the marker count (which the trace store can drop to 0 even on a real hit).
   if (cacheRead > 0) return 'HIT';
+  if (!providerSupportsCaching) return 'NOT-SUPPORTED-BY-PROVIDER';
   if (markerCount <= 0) return 'NOT-ATTEMPTED';
   return 'MISS';
 }

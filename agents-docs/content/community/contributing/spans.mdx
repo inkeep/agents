@@ -115,19 +115,13 @@ LLM generation spans carry cache telemetry emitted by the gateway cost middlewar
 | Attribute | Type | Description |
 |-----------|------|-------------|
 | `cache.intent.marker_count` | int (0–4) | Number of cache markers attached to the request prefix |
-| `cache.intent.prefix_signature` | string | 10-character SHA-256 hex prefix of the cacheable prefix (system prompts and tool definitions), used to distinguish MISS-expected (prefix changed) from MISS-regression (stable prefix, no read) |
+| `cache.intent.prefix_signature` | string | First 10 hexadecimal characters of the SHA-256 hash of the system messages and tool definitions. Compare signatures to check whether those inputs changed between calls. |
 
-### Cache state (consumer-derived, not a span attribute)
+### Cache reporting
 
-`cache_state` is **not emitted as a span attribute** — it is computed by consumers (Manage UI, the `pnpm cache-debug` CLI) from the four attributes above plus prior-turn signature comparison:
+The Manage UI trace timeline shows **HIT** when the cache-read count is positive and **Cache written** when only the cache-write count is positive. It shows no badge when both counts are zero or missing.
 
-| State | Derivation |
-|-------|-----------|
-| `HIT` | `marker_count > 0` and `cache_read > 0` |
-| `MISS-expected` | `marker_count > 0`, `cache_read = 0`, prefix signature differs from previous call |
-| `MISS-regression` | `marker_count > 0`, `cache_read = 0`, prefix signature identical to previous call |
-| `NOT-ATTEMPTED` | `marker_count = 0` |
-| `NOT-SUPPORTED-BY-PROVIDER` | Provider metadata absent or provider does not support marker-based caching |
+The `pnpm cache-debug` CLI derives a diagnostic state from cache-read tokens, marker count, and the resolved provider's caching support. It displays the prefix signature for manual comparison.
 
 When adding new span attributes, follow the same append-only rule: additions to `USAGE_COST_AGGREGATION_ORDER` in `signoz-stats.ts` must be appended, never reordered, because the consumer side uses positional indexing.
 

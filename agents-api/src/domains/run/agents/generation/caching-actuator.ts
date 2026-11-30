@@ -35,39 +35,58 @@ export const INKEEP_CACHE_BOUNDARY_PROP = '_inkeepCacheBoundary';
  */
 export const SYSTEM_CACHE_BOUNDARY_SENTINEL = '<<<INKEEP_SYSTEM_CACHE_BOUNDARY>>>';
 
-const EPHEMERAL = { type: 'ephemeral' } as const;
+const CACHE_MARKERS = {
+  anthropic: { option: 'cacheControl', value: { type: 'ephemeral' } },
+  openai: { option: 'promptCacheBreakpoint', value: { mode: 'explicit' } },
+} as const;
 
-function withAnthropicCacheControl<T extends { providerOptions?: ProviderOptionsBag }>(obj: T): T {
+type CacheMarkerProvider = keyof typeof CACHE_MARKERS;
+
+const GPT_6_MODEL = /^gpt-6(?:[.-]|$)/;
+
+function hasOlderOpenAIFallback(models: unknown): boolean {
+  if (!Array.isArray(models)) return false;
+  return models.some((model: unknown) => {
+    if (typeof model !== 'string') return false;
+    const modelId = model
+      .trim()
+      .toLowerCase()
+      .replace(/^gateway\//, '');
+    return (
+      /^(?:openai\/|gpt-|o[1-9](?:[.-]|$))/.test(modelId) &&
+      !GPT_6_MODEL.test(modelId.replace(/^openai\//, ''))
+    );
+  });
+}
+
+function withCacheMarker<T extends { providerOptions?: ProviderOptionsBag }>(
+  obj: T,
+  provider: CacheMarkerProvider
+): T {
+  const { option, value } = CACHE_MARKERS[provider];
   const providerOptions = obj.providerOptions ?? {};
-  const anthropic = (providerOptions.anthropic as ProviderOptionsBag | undefined) ?? {};
+  const options = (providerOptions[provider] as ProviderOptionsBag | undefined) ?? {};
   return {
     ...obj,
     providerOptions: {
       ...providerOptions,
-      anthropic: {
-        ...anthropic,
-        cacheControl: anthropic.cacheControl ?? EPHEMERAL,
-      },
+      [provider]: { ...options, [option]: options[option] ?? value },
     },
   };
 }
 
-/**
- * Strip internal cache-boundary tags from content blocks (always), and — on direct-Anthropic routes
- * — turn the system message (BP1, tools+system prefix) and the tagged history block (BP2, prior
- * turns) into ephemeral cacheControl markers. Returns the SAME array reference (changed=false) when
- * there was nothing to do, so the caller can preserve config identity on no-op paths.
- */
 function processMessages(
   messages: CacheableMessage[],
-  markAnthropic: boolean
+  markDirectAnthropic: boolean,
+  stableSystemProvider: CacheMarkerProvider | undefined
 ): { messages: CacheableMessage[]; changed: boolean } {
   let changed = false;
-  const out = messages.map((msg) => {
+  const out = messages.map((msg, index) => {
     if (msg.role === 'system') {
-      if (markAnthropic) {
+      const provider = markDirectAnthropic ? 'anthropic' : stableSystemProvider;
+      if (provider && (markDirectAnthropic || index === 0)) {
         changed = true;
-        return withAnthropicCacheControl(msg);
+        return withCacheMarker(msg, provider);
       }
       return msg;
     }
@@ -77,8 +96,8 @@ function processMessages(
         if (part && typeof part === 'object' && INKEEP_CACHE_BOUNDARY_PROP in part) {
           msgChanged = true;
           const { [INKEEP_CACHE_BOUNDARY_PROP]: _drop, ...rest } = part as Record<string, unknown>;
-          return markAnthropic
-            ? withAnthropicCacheControl(rest as { providerOptions?: ProviderOptionsBag })
+          return markDirectAnthropic
+            ? withCacheMarker(rest as { providerOptions?: ProviderOptionsBag }, 'anthropic')
             : rest;
         }
         return part;
@@ -94,14 +113,6 @@ function processMessages(
   return changed ? { messages: out, changed: true } : { messages, changed: false };
 }
 
-/**
- * Collapse the run of consecutive system messages at the start of the array into one. Two
- * consecutive system blocks (R3) are only well-defined on direct-Anthropic routes, where they map to
- * a system-blocks array each carrying its own cacheControl. Every other provider (OpenAI, Gemini,
- * gateway) gets a single, universally-safe system message instead; the gateway's auto marker still
- * caches the prefix. Returns the SAME array reference when there is nothing to merge (0/1 leading
- * system messages), so the caller can preserve config identity on no-op paths.
- */
 function mergeLeadingSystemMessages(messages: CacheableMessage[]): CacheableMessage[] {
   let count = 0;
   while (count < messages.length && messages[count]?.role === 'system') count++;
@@ -118,13 +129,20 @@ export function attachPromptCaching<T extends CacheableConfig>(
   modelSettings: ModelSettings
 ): T {
   const enabled = isPromptCachingEnabled();
-  const routesViaGateway = ModelFactory.shouldRouteViaGateway(modelSettings);
+  let routesViaGateway = ModelFactory.shouldRouteViaGateway(modelSettings);
 
   const modelString = modelSettings.model?.trim();
   let provider = '';
+  let modelName = '';
   if (modelString) {
     try {
-      provider = ModelFactory.parseModelString(modelString).provider;
+      const parsed = ModelFactory.parseModelString(modelString);
+      provider = parsed.provider;
+      modelName = parsed.modelName;
+      if (provider === 'gateway') {
+        routesViaGateway = true;
+        [provider = '', modelName = ''] = modelName.split('/', 2);
+      }
     } catch (error) {
       // An unparseable model string (e.g. missing the `provider/` prefix) silently opts the call out
       // of prompt caching (provider !== 'anthropic'). Log it so a misconfigured model is visible
@@ -137,42 +155,53 @@ export function attachPromptCaching<T extends CacheableConfig>(
     }
   }
 
-  const markAnthropic =
-    enabled && !routesViaGateway && !!config.messages?.length && provider === 'anthropic';
+  const markDirectAnthropic = enabled && !routesViaGateway && provider === 'anthropic';
+  const gateway = config.providerOptions?.gateway as ProviderOptionsBag | undefined;
+  const canMarkStableSystem =
+    enabled && config.messages?.[0]?.role === 'system' && config.messages[1]?.role === 'system';
 
-  // Two consecutive system blocks only benefit direct-Anthropic (BP1 lands on the stable prefix).
-  // For every other route, merge them to a single system message so multi-system-message handling
-  // never depends on undefined per-provider behavior (OpenAI/Gemini/gateway).
+  let stableSystemProvider: CacheMarkerProvider | undefined;
+  if (canMarkStableSystem) {
+    if (routesViaGateway && provider === 'anthropic') {
+      stableSystemProvider = 'anthropic';
+    } else if (provider === 'openai' && GPT_6_MODEL.test(modelName)) {
+      const openai = config.providerOptions?.openai as
+        | { promptCacheOptions?: { mode?: string } }
+        | undefined;
+      if (
+        !modelSettings.providerOptions?.baseUrl &&
+        !modelSettings.providerOptions?.baseURL &&
+        openai?.promptCacheOptions?.mode !== 'explicit' &&
+        (!routesViaGateway || !hasOlderOpenAIFallback(gateway?.models))
+      ) {
+        stableSystemProvider = 'openai';
+      }
+    }
+  }
+
   const baseMessages =
-    !markAnthropic && config.messages?.length
+    !markDirectAnthropic && !stableSystemProvider && config.messages?.length
       ? mergeLeadingSystemMessages(config.messages)
       : config.messages;
   const mergedSystem = baseMessages !== config.messages;
 
-  // Always strip boundary tags so they never reach the wire (even when caching is disabled or the
-  // route is not direct Anthropic). Place BP1/BP2 markers only on direct-Anthropic routes. Preserve
-  // config identity when nothing changed.
   let result: T = config;
   if (baseMessages?.length) {
-    const processed = processMessages(baseMessages, markAnthropic);
+    const processed = processMessages(baseMessages, markDirectAnthropic, stableSystemProvider);
     if (processed.changed || mergedSystem) {
       result = { ...config, messages: processed.messages };
     }
   }
 
-  // Gateway: let the gateway's auto marker handle the tools+system prefix. (Hand-placed manual
-  // markers for gateway-routed Anthropic — including BP2 — are a follow-up; for now the history
-  // tag is stripped above and BP2 is applied only on direct Anthropic routes.)
   if (enabled && routesViaGateway) {
     const providerOptions = result.providerOptions ?? {};
-    const gateway = (providerOptions.gateway as ProviderOptionsBag | undefined) ?? {};
     result = {
       ...result,
       providerOptions: {
         ...providerOptions,
         gateway: {
           ...gateway,
-          caching: gateway.caching ?? 'auto',
+          caching: gateway?.caching ?? 'auto',
         },
       },
     };

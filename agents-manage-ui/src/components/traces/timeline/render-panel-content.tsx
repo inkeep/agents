@@ -37,11 +37,6 @@ function formatJsonSafely(content: string): string {
   }
 }
 
-/**
- * Token / cost / prompt-cache summary for an LLM call. Delegates the (reliable-raw-preferred)
- * data resolution and cache-state re-derivation to {@link resolveCacheUsage} so the same logic
- * is shared with the timeline rows and any other usage surface.
- */
 function CacheUsageInfo({ a, spanData }: { a: ActivityItem; spanData: SpanData }) {
   const {
     inputTokens,
@@ -51,7 +46,6 @@ function CacheUsageInfo({ a, spanData }: { a: ActivityItem; spanData: SpanData }
     cacheWrite,
     markerCount,
     prefixSignature,
-    cacheState,
   } = resolveCacheUsage({ item: a, spanData });
 
   return (
@@ -59,12 +53,12 @@ function CacheUsageInfo({ a, spanData }: { a: ActivityItem; spanData: SpanData }
       <Info label="Input tokens" value={(inputTokens ?? 0).toLocaleString()} />
       <Info label="Output tokens" value={(outputTokens ?? 0).toLocaleString()} />
       {costUsd != null && <Info label="Estimated cost" value={formatCostUsd(costUsd)} />}
-      <Info
-        label="Prompt cache"
-        value={
-          <CacheStateBadge state={cacheState} readTokens={cacheRead} writeTokens={cacheWrite} />
-        }
-      />
+      {((cacheRead ?? 0) > 0 || (cacheWrite ?? 0) > 0) && (
+        <Info
+          label="Prompt cache"
+          value={<CacheStateBadge readTokens={cacheRead} writeTokens={cacheWrite} />}
+        />
+      )}
       {cacheRead != null && <Info label="Cache read tokens" value={cacheRead.toLocaleString()} />}
       {cacheWrite != null && (
         <Info label="Cache write tokens" value={cacheWrite.toLocaleString()} />

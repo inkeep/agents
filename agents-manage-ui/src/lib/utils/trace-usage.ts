@@ -1,10 +1,4 @@
-import type { CacheState } from '@/constants/signoz';
-import {
-  deriveCacheState,
-  isProviderSupportedForCaching,
-  resolveCachingProvider,
-  SPAN_KEYS,
-} from '@/constants/signoz';
+import { SPAN_KEYS } from '@/constants/signoz';
 
 /** Raw span attribute bag as returned by `/api/traces/spans/[spanId]` (attribute name -> value). */
 export type SpanData = Record<string, unknown> | undefined;
@@ -51,7 +45,6 @@ export interface CacheUsageItemFields {
   cacheCreationTokens?: number;
   cacheMarkerCount?: number;
   cachePrefixSignature?: string;
-  cacheState?: CacheState;
 }
 
 export interface ResolvedCacheUsage {
@@ -62,19 +55,8 @@ export interface ResolvedCacheUsage {
   cacheWrite: number | undefined;
   markerCount: number | undefined;
   prefixSignature: string | undefined;
-  cacheState: CacheState | undefined;
 }
 
-/**
- * Merge an LLM-call activity item with its raw span attributes into a single usage view.
- *
- * The conversations list query reads numeric attributes via a typed select that drops some values
- * — notably `cache.intent.marker_count` and the SDK-written token counts — so the item alone can
- * report 0 tokens and a false `NOT-ATTEMPTED` cache state even when the call cached. The raw span
- * (fetched on demand) carries every attribute, so we prefer it and fall back to the item. When the
- * raw span shows a marker was attached but the item state reads as unattempted, the cache state is
- * re-derived from the reliable raw attributes so a genuine HIT/MISS is not mislabeled "Skipped".
- */
 export function resolveCacheUsage({
   item,
   spanData,
@@ -98,33 +80,6 @@ export function resolveCacheUsage({
   const prefixSignature =
     readSpanString(spanData, SPAN_KEYS.CACHE_INTENT_PREFIX_SIGNATURE) ?? item.cachePrefixSignature;
 
-  let cacheState = item.cacheState;
-  // Only re-derive from the raw span when it actually carries cache attributes. A span fetched
-  // without any cache numerics (marker/read/write) or a prefix signature tells us nothing, so we
-  // must NOT overwrite a valid server-derived state with a fabricated NOT-ATTEMPTED.
-  const rawHasCacheSignal =
-    spanData != null &&
-    (readSpanNumber(spanData, SPAN_KEYS.CACHE_INTENT_MARKER_COUNT) != null ||
-      readSpanNumber(spanData, SPAN_KEYS.GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS) != null ||
-      readSpanNumber(spanData, SPAN_KEYS.GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS) != null ||
-      readSpanString(spanData, SPAN_KEYS.CACHE_INTENT_PREFIX_SIGNATURE) != null);
-  if (rawHasCacheSignal) {
-    const provider = resolveCachingProvider({
-      requestProvider: readSpanString(spanData, SPAN_KEYS.AI_MODEL_PROVIDER),
-      responseProvider: readSpanString(spanData, SPAN_KEYS.GEN_AI_RESPONSE_PROVIDER),
-    });
-    const providerSupportsCaching = provider ? isProviderSupportedForCaching(provider) : true;
-    // The raw span carries the real numerics (the list query can drop them and mislabel the state),
-    // so derive straight from the real marker count and cache read — no synthesized marker. A real
-    // markerCount of 0 means no cache marker was placed, i.e. caching was not attempted ("Skipped");
-    // a read always resolves to HIT (deriveCacheState checks it first).
-    cacheState = deriveCacheState({
-      markerCount: markerCount ?? 0,
-      cacheRead: cacheRead ?? 0,
-      providerSupportsCaching,
-    });
-  }
-
   return {
     inputTokens,
     outputTokens,
@@ -133,6 +88,5 @@ export function resolveCacheUsage({
     cacheWrite,
     markerCount,
     prefixSignature,
-    cacheState,
   };
 }
