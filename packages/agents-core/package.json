@@ -216,7 +216,7 @@
     "ajv": "^8.18.0",
     "altcha-lib": "^1.4.1",
     "better-auth": "catalog:",
-    "better-call": "1.4.5",
+    "better-call": "1.4.6",
     "cron-parser": "^5.5.0",
     "destr": "^2.0.3",
     "dotenv": "^17.2.1",
