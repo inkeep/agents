@@ -191,6 +191,9 @@ Create a comprehensive summary using this exact JSON schema:
 Return **only** valid JSON.`,
       messageFormatter,
     });
+    if (output._fallback === true) {
+      throw new Error('Conversation history distillation returned a fallback summary');
+    }
     output.session_id = conversationId;
     return output;
   } catch (error) {
@@ -198,38 +201,6 @@ Return **only** valid JSON.`,
       { conversationId, error: error instanceof Error ? error.message : 'Unknown error' },
       'Failed to distill conversation history'
     );
-
-    return {
-      type: 'conversation_history_summary_v1',
-      session_id: conversationId,
-      _fallback: true,
-      conversation_overview: 'Conversation session with technical discussion and problem-solving',
-      user_goals: {
-        primary: 'Technical assistance and problem-solving',
-        secondary: [],
-      },
-      key_outcomes: {
-        completed: [],
-        partial: ['Ongoing technical work'],
-        discoveries: [],
-      },
-      technical_context: {
-        technologies: [],
-        configurations: [],
-        issues_encountered: [],
-        solutions_applied: [],
-      },
-      conversation_artifacts: [],
-      conversation_flow: {
-        major_phases: ['Initial discussion', 'Technical exploration'],
-        decision_points: [],
-        topic_shifts: [],
-      },
-      context_for_continuation: {
-        current_state: 'In progress - technical work ongoing',
-        next_logical_steps: ['Continue with current technical objectives'],
-        important_context: ['Review previous discussion for technical context'],
-      },
-    };
+    throw error;
   }
 }

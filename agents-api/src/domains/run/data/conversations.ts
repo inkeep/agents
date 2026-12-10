@@ -30,6 +30,23 @@ const logger = getLogger('conversations');
 // In-memory lock to prevent concurrent compression for the same conversation
 export const compressionLocks = new Map<string, Promise<any>>();
 
+function isConversationHistorySummary(message: MessageSelect): boolean {
+  return (
+    message.messageType === 'compression_summary' &&
+    (message.metadata?.a2a_metadata?.compressionType === 'conversation_history' ||
+      message.metadata?.compressionType === 'conversation_history')
+  );
+}
+
+// summaryData lives under a2a_metadata for current writers; legacy rows may carry it top-level.
+// Accept both locations wherever a summary is identified as a conversation-history summary.
+function getConversationSummaryData(message: MessageSelect): unknown {
+  const metadata = message.metadata as
+    | (MessageSelect['metadata'] & { summaryData?: unknown })
+    | undefined;
+  return metadata?.a2a_metadata?.summaryData ?? metadata?.summaryData;
+}
+
 /**
  * Creates default conversation history configuration
  * @param mode - The conversation history mode ('full' | 'scoped' | 'none')
@@ -156,19 +173,26 @@ export async function getScopedHistory({
   try {
     // First, get ALL messages to find the latest compression summary
     // IMPORTANT: Always include internal messages and disable truncation to ensure tool results are available
-    const allMessages = await getConversationHistory(runDbClient)({
-      scopes: { tenantId, projectId },
-      conversationId,
-      options: { ...options, limit: 10000, includeInternal: true, maxOutputTokens: undefined }, // Disable truncation
+    const allMessages = (
+      await getConversationHistory(runDbClient)({
+        scopes: { tenantId, projectId },
+        conversationId,
+        options: { ...options, limit: 10000, includeInternal: true, maxOutputTokens: undefined }, // Disable truncation
+      })
+    ).filter((message) => {
+      if (!isConversationHistorySummary(message)) return true;
+      const summary = getConversationSummaryData(message);
+      if (Array.isArray(summary)) return false;
+      return !(
+        summary &&
+        typeof summary === 'object' &&
+        '_fallback' in summary &&
+        summary._fallback === true
+      );
     });
 
     // Find the latest compression summary (highest order/createdAt)
-    const compressionSummaries = allMessages.filter(
-      (msg) =>
-        msg.messageType === 'compression_summary' &&
-        (msg.metadata?.a2a_metadata?.compressionType === 'conversation_history' ||
-          msg.metadata?.compressionType === 'conversation_history')
-    );
+    const compressionSummaries = allMessages.filter(isConversationHistorySummary);
 
     const latestCompressionSummary =
       compressionSummaries.length > 0
@@ -445,6 +469,19 @@ export async function getConversationHistoryWithCompression({
     includeInternal: true,
     maxOutputTokens: undefined,
     limit: undefined,
+    // Compression summaries are persisted as `compression_summary` rows, but the
+    // default history config types are `chat`/`tool-result` — without force-including
+    // the type, core `getConversationHistory` filters summaries out by messageType,
+    // so neither a valid summary nor a legacy fallback row is ever seen here.
+    // `compression_summary` is absent from core `MessageType`; the DB column is
+    // varchar, so cast through never. Gate mirrors the summarizerModel branch below.
+    ...(summarizerModel
+      ? {
+          messageTypes: Array.from(
+            new Set([...(historyOptions.messageTypes ?? []), 'compression_summary' as never])
+          ),
+        }
+      : {}),
   };
 
   // Get scoped history (same as legacy method)
@@ -537,15 +574,10 @@ export async function getConversationHistoryWithCompression({
 
   if (summarizerModel) {
     const firstMsg = messagesToFormat[0];
-    const compressionSummary =
-      firstMsg?.messageType === 'compression_summary' &&
-      (firstMsg?.metadata?.a2a_metadata?.compressionType === 'conversation_history' ||
-        firstMsg?.metadata?.compressionType === 'conversation_history')
-        ? firstMsg
-        : null;
+    const compressionSummary = firstMsg && isConversationHistorySummary(firstMsg) ? firstMsg : null;
 
     if (compressionSummary) {
-      const priorSummary = compressionSummary.metadata?.a2a_metadata?.summaryData ?? null;
+      const priorSummary = getConversationSummaryData(compressionSummary) ?? null;
       const messagesAfterCompression = messagesToFormat.slice(1);
 
       const recompressResult = await compressConversationIfNeeded(messagesAfterCompression, {
@@ -673,6 +705,10 @@ async function performActualCompression(
   try {
     const compressionResult = await compressor.safeCompress(messages, params.fullContextSize);
 
+    if (Array.isArray(compressionResult.summary)) {
+      return compressionResult.summary;
+    }
+
     // Save compression summary as a message in the database with proper ordering
     if (compressionResult.summary) {
       const compressionMessage = await createMessage(runDbClient)({
@@ -712,11 +748,9 @@ async function performActualCompression(
       );
 
       // Return just the compression summary message
-      compressor.fullCleanup();
       return [compressionMessage];
     }
 
-    compressor.fullCleanup();
     return messages;
   } catch (error) {
     logger.error(
@@ -726,8 +760,9 @@ async function performActualCompression(
       },
       'Conversation compression failed, using original messages'
     );
-    compressor.fullCleanup();
     return messages;
+  } finally {
+    compressor.fullCleanup();
   }
 }
 
