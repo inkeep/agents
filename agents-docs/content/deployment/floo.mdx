@@ -1,0 +1,198 @@
+---
+title: Deploy to Floo
+description: Deploy the Inkeep Agent Framework to Floo
+icon: LuServerCog
+---
+
+## Deploy to Floo
+
+[Floo](https://getfloo.com) runs production web apps and services with managed Postgres, secrets, scheduled jobs, and logs, all managed through an API and an [MCP server](https://getfloo.com/docs/guides/mcp). You deploy each Inkeep service as a Floo app and use Floo Postgres for the framework databases.
+
+### Step 1: Create a GitHub repository for your project
+
+If you do not have an Inkeep project already, [follow these steps](/get-started/quick-start) to create one. Then push your project to a repository on GitHub.
+
+### Step 2: Create a Floo account
+
+Sign up for a Floo account [here](https://getfloo.com). Floo offers a 7-day free trial.
+
+Create one Floo app per Inkeep service:
+
+| Floo app   | Root Directory    | Framework |
+| ---------- | ----------------- | --------- |
+| Manage API | `apps/manage-api` | Hono      |
+| Run API    | `apps/run-api`    | Hono      |
+| Manage UI  | `apps/manage-ui`  | Next.js   |
+
+### Step 3: Create the databases on Floo
+
+Create two Postgres databases in Floo:
+
+1. A Postgres database for the Run API.
+2. A Postgres-compatible database for the Manage API (Doltgres). If you run Doltgres separately, for example at [DoltHub](https://hosted.doltdb.com), use that connection string instead.
+
+### Step 4: Configure database connections
+
+Set the database connection strings as environment variables on the Manage API and Run API apps:
+
+```dotenv
+# Doltgres Database
+INKEEP_AGENTS_MANAGE_DATABASE_URL=
+# Postgres Database
+INKEEP_AGENTS_RUN_DATABASE_URL=
+```
+
+| Environment Variable                | Value                                                                |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `INKEEP_AGENTS_MANAGE_DATABASE_URL` | Doltgres connection string from Step 3 (e.g., `postgresql://user:password@host:5432/database`) |
+| `INKEEP_AGENTS_RUN_DATABASE_URL`    | Floo Postgres connection string from Step 3 (e.g., `postgresql://user:password@host:5432/database`) |
+
+### Step 5: Configure the Manage API app
+
+Set these environment variables on the Manage API app in Floo:
+
+```dotenv
+ENVIRONMENT=production
+
+INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET=
+
+# Doltgres Database
+INKEEP_AGENTS_MANAGE_DATABASE_URL=
+# Postgres Database
+INKEEP_AGENTS_RUN_DATABASE_URL=
+
+NANGO_SECRET_KEY=
+NANGO_SERVER_URL=https://api.nango.dev
+```
+
+| Environment Variable                     | Value                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`                            | `production`                                                                                                                          |
+| `INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET` | Run `openssl rand -hex 32` in your terminal to generate this value. Save this value for `INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET` in Step 7. |
+| `INKEEP_AGENTS_MANAGE_DATABASE_URL`      | Doltgres connection string from Step 3                                                                                                |
+| `INKEEP_AGENTS_RUN_DATABASE_URL`         | Floo Postgres connection string from Step 3                                                                                           |
+| `NANGO_SECRET_KEY`                       | Nango secret key from your [Nango Cloud account](/typescript-sdk/credentials/nango). Note: Local Nango setup won't work with Floo deployments. |
+| `NANGO_SERVER_URL`                       | `https://api.nango.dev`                                                                                                               |
+
+### Step 6: Configure the Run API app
+
+Set these environment variables on the Run API app in Floo:
+
+```dotenv
+ENVIRONMENT=production
+
+ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+GOOGLE_GENERATIVE_AI_API_KEY=
+
+INKEEP_AGENTS_RUN_API_BYPASS_SECRET=
+
+# Postgres Database
+INKEEP_AGENTS_RUN_DATABASE_URL=
+
+NANGO_SECRET_KEY=
+NANGO_SERVER_URL=https://api.nango.dev
+
+INKEEP_AGENTS_JWT_SIGNING_SECRET=
+```
+
+| Environment Variable                  | Value                                                                                              |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`                         | `production`                                                                                       |
+| `ANTHROPIC_API_KEY`                   | Your Anthropic API key                                                                             |
+| `OPENAI_API_KEY`                      | Your OpenAI API key                                                                                |
+| `GOOGLE_GENERATIVE_AI_API_KEY`        | Your Google Gemini API key                                                                         |
+| `INKEEP_AGENTS_RUN_API_BYPASS_SECRET` | Run `openssl rand -hex 32` in your terminal to generate this value. Save this value for Step 8.    |
+| `INKEEP_AGENTS_RUN_DATABASE_URL`      | Floo Postgres connection string from Step 3                                                        |
+| `NANGO_SECRET_KEY`                    | Nango secret key from your [Nango Cloud account](/typescript-sdk/credentials/nango).               |
+| `NANGO_SERVER_URL`                    | `https://api.nango.dev`                                                                            |
+| `INKEEP_AGENTS_JWT_SIGNING_SECRET`    | Run `openssl rand -hex 32` in your terminal to generate this value.                                |
+
+### Step 7: Configure the Manage UI app
+
+Set these environment variables on the Manage UI app in Floo:
+
+```dotenv
+ENVIRONMENT=production
+
+PUBLIC_INKEEP_AGENTS_RUN_API_URL=
+PUBLIC_INKEEP_AGENTS_RUN_API_BYPASS_SECRET=
+
+PUBLIC_INKEEP_AGENTS_MANAGE_API_URL=
+INKEEP_AGENTS_MANAGE_API_URL=
+INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET=
+
+PUBLIC_NANGO_SERVER_URL=https://api.nango.dev
+PUBLIC_NANGO_CONNECT_BASE_URL=https://connect.nango.dev
+NANGO_SECRET_KEY=
+```
+
+| Environment Variable                         | Value                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| `ENVIRONMENT`                                | `production`                                                          |
+| `PUBLIC_INKEEP_AGENTS_RUN_API_URL`           | Your Floo deployment URL for Run API                                  |
+| `PUBLIC_INKEEP_AGENTS_RUN_API_BYPASS_SECRET` | Your generated Run API bypass secret from Step 6                      |
+| `PUBLIC_INKEEP_AGENTS_MANAGE_API_URL`        | Your Floo deployment URL for Manage API (skip if same as `INKEEP_AGENTS_MANAGE_API_URL`) |
+| `INKEEP_AGENTS_MANAGE_API_URL`               | Your Floo deployment URL for Manage API                               |
+| `INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET`     | Your generated Manage API bypass secret from Step 5                   |
+| `NANGO_SECRET_KEY`                           | Nango secret key from your [Nango Cloud account](/typescript-sdk/credentials/nango). |
+| `PUBLIC_NANGO_SERVER_URL`                    | `https://api.nango.dev`                                               |
+| `PUBLIC_NANGO_CONNECT_BASE_URL`              | `https://connect.nango.dev`                                           |
+
+### Step 8: Deploy
+
+Deploy each app from your GitHub repository in Floo. Once the Run API is live, verify readiness before pushing an agent:
+
+```bash
+curl https://<your-run-api-url>/ready
+# { "status": "ok", "manageDb": true, "runDb": true }
+```
+
+<Note>
+  Keep the Manage UI behind authentication. Floo apps can use Floo's built-in sign-in for people and agents, or you can put the deployment behind your own access control.
+</Note>
+
+## Push your Agent
+
+### Step 1: Configure your root .env file
+
+```dotenv
+INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET=
+INKEEP_AGENTS_RUN_API_BYPASS_SECRET=
+```
+
+### Step 2: Create a cloud configuration file
+
+Create a new configuration file named `inkeep-cloud.config.ts` in your project's `src` directory, alongside your existing configuration file.
+
+```typescript
+import { defineConfig } from "@inkeep/agents-cli/config";
+
+const config = defineConfig({
+  tenantId: "default",
+  agentsManageApi: {
+    url: "https://<your-manage-api-url>",
+    apiKey: process.env.INKEEP_AGENTS_MANAGE_API_BYPASS_SECRET,
+  },
+  agentsRunApi: {
+    url: "https://<your-run-api-url>",
+    apiKey: process.env.INKEEP_AGENTS_RUN_API_BYPASS_SECRET,
+  },
+});
+
+export default config;
+```
+
+### Step 3: Push your Agent
+
+```bash
+cd /src/<your-project-directory>
+inkeep push --config ../inkeep-cloud.config.ts
+```
+
+## Pull your Agent
+
+```bash
+cd /src
+inkeep pull --config inkeep-cloud.config.ts
+```
