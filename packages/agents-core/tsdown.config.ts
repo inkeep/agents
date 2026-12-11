@@ -8,7 +8,10 @@ export default defineConfig((options) => {
     dts: !options.watch,
     format: 'esm',
     entry: ['src/**/*.ts', '!**/__tests__', '!**/*.test.ts'],
-    external: ['@napi-rs/keyring', 'typescript'],
+    deps: {
+      neverBundle: ['@napi-rs/keyring', 'typescript'],
+      dts: { neverBundle: true, alwaysBundle: [/^@inkeep\/agents-core(\/|$)/] },
+    },
     unbundle: true,
   };
 });

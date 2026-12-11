@@ -3,6 +3,8 @@ import { defineConfig } from 'tsdown';
 export default defineConfig({
   clean: true,
   dts: true,
+  failOnWarn: 'ci-only',
+  deps: { dts: { neverBundle: true } },
   entry: ['src/index.ts'],
   target: 'es2022',
   format: ['esm', 'cjs'],
