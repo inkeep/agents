@@ -94,7 +94,7 @@
   },
   "version": "0.1.0",
   "dependencies": {
-    "tsdown": "^0.19.0"
+    "tsdown": "^0.22.14"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.11",

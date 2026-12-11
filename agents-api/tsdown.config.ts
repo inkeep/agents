@@ -26,6 +26,6 @@ export default defineConfig({
   ],
   unbundle: true,
   format: 'esm',
-  external: ['@sentry/node', '@napi-rs/keyring'],
+  deps: { neverBundle: ['@sentry/node', '@napi-rs/keyring'], dts: { neverBundle: true } },
   plugins: [rawQueryPlugin],
 });
