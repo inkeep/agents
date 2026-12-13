@@ -109,6 +109,61 @@ describe('Manage API - Conversation List', () => {
       expect(body.data.pagination.limit).toBe(2);
     });
 
+    it.each([
+      '?page=1.5',
+      '?limit=1.5',
+      '/id?limit=1.5',
+      '/id?includeInternal=invalid',
+    ])('rejects invalid conversation query %s', async (suffix) => {
+      const tenantId = await createTestTenantWithOrg('manage-conv-invalid');
+      const projectId = 'default-project';
+      await createTestProject(manageDbClient, tenantId, projectId);
+
+      const res = await makeRequest(
+        `/manage/tenants/${tenantId}/projects/${projectId}/conversations${suffix}`
+      );
+      expect(res.status).toBe(400);
+    });
+
+    it.each([
+      'default',
+      'vercel',
+    ])('only includes internal messages on request in %s format', async (format) => {
+      const tenantId = await createTestTenantWithOrg('manage-conv-internal');
+      const projectId = 'default-project';
+      await createTestProject(manageDbClient, tenantId, projectId);
+      const conv = await createTestConversation({ tenantId, projectId });
+
+      for (const visibility of ['user-facing', 'internal'] as const) {
+        await createMessage(runDbClient)({
+          scopes: { tenantId, projectId },
+          data: {
+            id: `msg-${crypto.randomUUID()}`,
+            conversationId: conv.id,
+            role: 'agent',
+            content: { text: visibility },
+            visibility,
+            messageType: 'chat',
+          },
+        });
+      }
+
+      const url = `/manage/tenants/${tenantId}/projects/${projectId}/conversations/${conv.id}?format=${format}`;
+      for (const [query, expected] of [
+        ['', ['user-facing']],
+        ['&includeInternal=', ['user-facing']],
+        ['&includeInternal=false', ['user-facing']],
+        ['&includeInternal=true', ['internal', 'user-facing']],
+      ] as const) {
+        const res = await makeRequest(url + query);
+        expect(res.status).toBe(200);
+        const { data } = await res.json();
+        const messages = format === 'vercel' ? data.messages : data.conversation.messages;
+        const contents = messages.map((message: { content: string }) => message.content);
+        expect(contents.sort(), query).toEqual(expected);
+      }
+    });
+
     it('should return empty list for project with no conversations', async () => {
       const tenantId = await createTestTenantWithOrg('manage-conv-empty');
       const projectId = 'default-project';

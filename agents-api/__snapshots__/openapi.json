@@ -4075,7 +4075,31 @@
             "type": "array"
           },
           "pagination": {
-            "$ref": "#/components/schemas/Pagination"
+            "properties": {
+              "completedCount": {
+                "type": "number"
+              },
+              "limit": {
+                "default": 20,
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "page": {
+                "$ref": "#/components/schemas/PaginationPageQueryParam"
+              },
+              "pages": {
+                "type": "number"
+              },
+              "total": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "pages"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -7951,12 +7975,12 @@
         "default": 10,
         "maximum": 100,
         "minimum": 1,
-        "type": "number"
+        "type": "integer"
       },
       "PaginationPageQueryParam": {
         "default": 1,
         "minimum": 1,
-        "type": "number"
+        "type": "integer"
       },
       "Part": {
         "discriminator": {
@@ -32184,9 +32208,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "number"
+              "$ref": "#/components/schemas/PaginationPageQueryParam"
             }
           },
           {
@@ -32197,7 +32219,7 @@
               "default": 20,
               "maximum": 200,
               "minimum": 1,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -32331,7 +32353,7 @@
               "default": 20,
               "maximum": 200,
               "minimum": 1,
-              "type": "number"
+              "type": "integer"
             }
           },
           {
@@ -52577,9 +52599,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "number"
+              "$ref": "#/components/schemas/PaginationPageQueryParam"
             }
           },
           {
@@ -52590,7 +52610,7 @@
               "default": 20,
               "maximum": 200,
               "minimum": 1,
-              "type": "number"
+              "type": "integer"
             }
           }
         ],
@@ -52698,9 +52718,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "number"
+              "$ref": "#/components/schemas/PaginationPageQueryParam"
             }
           },
           {
@@ -52711,7 +52729,7 @@
               "default": 50,
               "maximum": 200,
               "minimum": 1,
-              "type": "number"
+              "type": "integer"
             }
           },
           {

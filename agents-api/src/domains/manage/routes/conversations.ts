@@ -9,6 +9,7 @@ import {
   getConversationHistory,
   listConversations,
   type MessageContent,
+  PaginationQueryParamsSchema,
   TenantProjectIdParamsSchema,
   TenantProjectParamsSchema,
   toISODateString,
@@ -101,8 +102,8 @@ function getSafeMediaResponseHeaders({
 }
 
 const ConversationListQuerySchema = z.object({
-  page: z.coerce.number().min(1).default(1).optional(),
-  limit: z.coerce.number().min(1).max(200).default(20).optional(),
+  page: PaginationQueryParamsSchema.shape.page,
+  limit: z.coerce.number().int().min(1).max(200).default(20),
   userId: z.string().optional(),
 });
 
@@ -157,7 +158,7 @@ app.openapi(
   }),
   async (c) => {
     const { tenantId, projectId } = c.req.valid('param');
-    const { page = 1, limit = 20, userId } = c.req.valid('query');
+    const { page, limit, userId } = c.req.valid('query');
 
     const result = await listConversations(runDbClient)({
       scopes: { tenantId, projectId },
@@ -187,9 +188,13 @@ app.openapi(
 );
 
 const ConversationQueryParamsSchema = z.object({
-  limit: z.coerce.number().min(1).max(200).default(20).optional(),
-  includeInternal: z.coerce.boolean().default(false).optional(),
-  format: z.enum(['default', 'vercel']).default('default').optional(),
+  limit: ConversationListQuerySchema.shape.limit,
+  includeInternal: z.preprocess((value) => {
+    if (value === 'true') return true;
+    if (value === 'false' || value === '' || value === null) return false;
+    return value;
+  }, z.boolean().default(false)),
+  format: z.enum(['default', 'vercel']).default('default'),
 });
 
 const ConversationWithFormattedMessagesResponse = z
@@ -246,7 +251,7 @@ app.openapi(
   }),
   async (c) => {
     const { tenantId, projectId, id } = c.req.valid('param');
-    const { limit = 20, includeInternal = false, format = 'default' } = c.req.valid('query');
+    const { limit, includeInternal, format } = c.req.valid('query');
     const scopes = { tenantId, projectId };
 
     if (format === 'vercel') {

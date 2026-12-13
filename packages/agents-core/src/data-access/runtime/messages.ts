@@ -151,7 +151,7 @@ export const getVisibleMessages =
     pagination: PaginationConfig;
   }) => {
     const page = params.pagination?.page || 1;
-    const limit = Math.min(params.pagination?.limit || 10, 100);
+    const limit = Math.min(params.pagination?.limit || 10, 200);
     const offset = (page - 1) * limit;
 
     const visibilityFilter = params.visibility || ['user-facing'];
