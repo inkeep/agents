@@ -10,9 +10,10 @@ import {
   getConversation,
   getVisibleMessages,
   getWorkflowExecutionByConversation,
-  ListResponseSchema,
   listConversations,
   type MessageContent,
+  PaginationQueryParamsSchema,
+  PaginationSchema,
   toISODateString,
 } from '@inkeep/agents-core';
 import { createProtectedRoute, inheritedRunApiKeyAuth } from '@inkeep/agents-core/middleware';
@@ -50,9 +51,21 @@ const ConversationListItemSchema = ConversationApiSelectSchema.pick({
   updatedAt: true,
 });
 
-const ConversationListResponseSchema = ListResponseSchema(ConversationListItemSchema).openapi(
-  'EndUserConversationListResponse'
-);
+const ConversationLimitSchema = z.coerce.number().int().min(1).max(200);
+const ConversationListQuerySchema = z.object({
+  page: PaginationQueryParamsSchema.shape.page,
+  limit: ConversationLimitSchema.default(20),
+});
+
+const ConversationListResponseSchema = z
+  .object({
+    data: z.array(ConversationListItemSchema),
+    pagination: z.object({
+      ...PaginationSchema.shape,
+      limit: ConversationListQuerySchema.shape.limit,
+    }),
+  })
+  .openapi('EndUserConversationListResponse');
 
 const ConversationDetailResponseSchema = z
   .object({
@@ -103,10 +116,7 @@ app.openapi(
     security: [{ bearerAuth: [] }],
     permission: inheritedRunApiKeyAuth(),
     request: {
-      query: z.object({
-        page: z.coerce.number().min(1).default(1).optional(),
-        limit: z.coerce.number().min(1).max(200).default(20).optional(),
-      }),
+      query: ConversationListQuerySchema,
     },
     responses: {
       200: {
@@ -126,7 +136,7 @@ app.openapi(
     const endUserId = requireEndUserId(executionContext);
     const appId = executionContext.metadata?.appId;
 
-    const { page = 1, limit = 20 } = c.req.valid('query');
+    const { page, limit } = c.req.valid('query');
 
     let agentIds: string[] | undefined;
     if (appId) {
@@ -214,10 +224,9 @@ app.openapi(
       params: z.object({
         conversationId: z.string(),
       }),
-      query: z.object({
-        page: z.coerce.number().min(1).default(1).optional(),
-        limit: z.coerce.number().min(1).max(200).default(50).optional(),
-        format: z.enum(['vercel', 'openai']).default('vercel').optional(),
+      query: ConversationListQuerySchema.extend({
+        limit: ConversationLimitSchema.default(50),
+        format: z.enum(['vercel', 'openai']).default('vercel'),
       }),
     },
     responses: {
@@ -237,7 +246,7 @@ app.openapi(
     const { tenantId, projectId } = executionContext;
     const endUserId = requireEndUserId(executionContext);
     const { conversationId } = c.req.valid('param');
-    const { page = 1, limit = 50, format = 'vercel' } = c.req.valid('query');
+    const { page, limit, format } = c.req.valid('query');
 
     if (format === 'openai') {
       throw createApiError({

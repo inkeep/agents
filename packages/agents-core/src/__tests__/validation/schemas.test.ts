@@ -397,6 +397,10 @@ describe('Validation Schemas', () => {
       expect(result.limit).toBe(10);
     });
 
+    it.each(['page', 'limit'])('rejects fractional %s values', (field) => {
+      expect(PaginationQueryParamsSchema.safeParse({ [field]: '1.5' }).success).toBe(false);
+    });
+
     it('should enforce limits on coerced values', () => {
       const invalidParams = {
         page: '0',

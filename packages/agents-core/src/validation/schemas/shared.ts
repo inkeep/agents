@@ -37,10 +37,11 @@ const StringRecordSchema = z
   .record(z.string(), z.string('All object values must be strings'), 'Must be valid JSON object')
   .openapi('StringRecord');
 
-const pageNumber = z.coerce.number().min(1).default(1).openapi('PaginationPageQueryParam');
+const pageNumber = z.coerce.number().int().min(1).default(1).openapi('PaginationPageQueryParam');
 
 const limitNumber = z.coerce
   .number()
+  .int()
   .min(1)
   .max(100)
   .default(10)
