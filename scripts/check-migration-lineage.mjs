@@ -75,7 +75,14 @@ function parseArgs() {
 
 function getChangedFiles(baseRef) {
   try {
-    return runGit(['diff', '--name-only', `${baseRef}...HEAD`])
+    return runGit([
+      'diff',
+      '--name-only',
+      '--relative',
+      `${baseRef}...HEAD`,
+      '--',
+      ...MIGRATION_RELATED_PATHS,
+    ])
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
@@ -125,7 +132,7 @@ function collectJournalEntries(journalPath) {
 }
 
 function collectJournalEntriesAtRef(baseRef, journalPath) {
-  const content = runGit(['show', `${baseRef}:${journalPath}`]);
+  const content = runGit(['show', `${baseRef}:./${journalPath}`]);
   const journal = JSON.parse(content);
   return Array.isArray(journal.entries) ? journal.entries : [];
 }
@@ -148,7 +155,7 @@ function collectSqlTagsAtRef(baseRef, dir) {
 }
 
 function readSqlFileAtRef(baseRef, dir, fileName) {
-  return runGitRaw(['show', `${baseRef}:${path.posix.join(dir, fileName)}`]);
+  return runGitRaw(['show', `${baseRef}:./${path.posix.join(dir, fileName)}`]);
 }
 
 function entriesEqual(left, right) {
