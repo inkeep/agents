@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 // separate public repos through Copybara, so they cannot import shared code.
 // Sibling bridge copies:
 // - public/agents-optional-local-dev/.github/scripts/bridge-public-pr-to-monorepo.mjs
-// - public/open-knowledge/.github/scripts/bridge-public-pr-to-monorepo.mjs
+// - public/openknowledge/.github/scripts/bridge-public-pr-to-monorepo.mjs
 // - public/visimer/.github/scripts/bridge-public-pr-to-monorepo.mjs
 const OSS_SYNC_BOT_NAME = 'inkeep-oss-sync[bot]';
 const OSS_SYNC_BOT_EMAIL = '274976938+inkeep-oss-sync[bot]@users.noreply.github.com';
