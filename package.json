@@ -134,5 +134,5 @@
       "bash -c 'cp scripts/generate-jwt-keys.sh create-agents-template/scripts/generate-jwt-keys.sh && git add create-agents-template/scripts/generate-jwt-keys.sh'"
     ]
   },
-  "packageManager": "pnpm@12.8.1"
+  "packageManager": "pnpm@12.18.0"
 }

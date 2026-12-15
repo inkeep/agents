@@ -36,9 +36,9 @@ pmOnFail: ignore
 # Bootstrap is explicit; running a script must not trigger an implicit install.
 verifyDepsBeforeRun: false
 
-# Supply-chain cooldown (admission-time): refuse versions published less than 3
-# days ago. Unit = MINUTES (4320 = 3 days). Own-org (@inkeep/*) exempt. pnpm 12
-# also re-checks locked entries on frozen installs.
+# Supply-chain cooldown: refuse versions published less than 3 days ago. Unit =
+# MINUTES (4320 = 3 days). Own-org (@inkeep/*) exempt. pnpm 12 also re-checks
+# locked entries on frozen installs.
 minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
 minimumReleaseAgeExclude:
@@ -105,7 +105,7 @@ overrides:
   "@opentelemetry/sdk-node": ">=0.217.0" # Prometheus exporter crash
   "@opentelemetry/exporter-prometheus": ">=0.217.0" # Prometheus exporter crash
   systeminformation: ">=5.31.6" # Linux command injection in networkInterfaces()
-  fast-uri: ">=3.1.2" # host confusion via percent-encoded authority delimiters
+  "fast-uri@3": ">=3.1.9 <4" # host confusion via percent-encoded authority delimiters
   fast-xml-builder: ">=1.1.7" # attribute injection bypass
   mermaid: ">=11.15.0" # CSS injection via improper config sanitization
   uuid: ">=13.0.1" # buffer bounds check in v3/v5/v6
