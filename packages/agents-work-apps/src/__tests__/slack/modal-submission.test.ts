@@ -269,7 +269,7 @@ describe('handleModalSubmission', () => {
       ...baseMetadata,
       isInThread: false,
       messageTs: '5555.6666',
-      messageContext: 'what is PRD-4208 about?',
+      messageContext: 'what is the calendar update about?',
     };
 
     const { handleModalSubmission } = await import('../../slack/services/events/modal-submission');

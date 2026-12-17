@@ -374,28 +374,28 @@ describe('handleAppMention', () => {
 
     await handleAppMention({
       ...baseParams,
-      text: 'whats the link in this message?',
+      text: 'Which pull request should I review?',
       attachments: [
         {
-          text: '<@U084MCXMN2Y> link to PR with auth propagation work so far: <https://github.com/inkeep/agents/pull/2291>',
-          author_name: 'Andrew Mikofalvy',
-          author_id: 'U06T51TJQ8G',
-          channel_id: 'C08QXR5CWBH',
+          text: '<@U01EXAMPLE2> please review the calendar update: <https://github.com/example-org/example-repo/pull/42>',
+          author_name: 'Alex Rivera',
+          author_id: 'U01EXAMPLE1',
+          channel_id: 'C01EXAMPLE1',
           is_msg_unfurl: true,
           is_share: true,
-          from_url: 'https://inkeep.slack.com/archives/C08QXR5CWBH/p1771959233866159',
+          from_url: 'https://example.slack.com/archives/C01EXAMPLE1/p1700000000000001',
         },
       ],
     });
 
     expect(executeAgentPublicly).toHaveBeenCalledWith(
       expect.objectContaining({
-        question: expect.stringContaining('https://github.com/inkeep/agents/pull/2291'),
+        question: expect.stringContaining('https://github.com/example-org/example-repo/pull/42'),
       })
     );
     expect(executeAgentPublicly).toHaveBeenCalledWith(
       expect.objectContaining({
-        question: expect.stringContaining('whats the link in this message?'),
+        question: expect.stringContaining('Which pull request should I review?'),
       })
     );
   });

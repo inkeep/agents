@@ -1,5 +1,5 @@
 /**
- * Regression test for PRD-6187: Agent Card 400 error
+ * Regression test for the Agent Card 400 error
  *
  * Verifies the agent card endpoint never returns a 400 through the full
  * middleware stack, regardless of header combinations.
@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeRunRequest, makeRunRequestWithContext } from '../../utils/testRequest';
 
-describe('PRD-6187: Agent Card must not return 400', () => {
+describe('Agent Card must not return 400', () => {
   it('returns non-400 through the full middleware stack', async () => {
     const response = await makeRunRequest('/run/agents/.well-known/agent.json', {
       method: 'GET',

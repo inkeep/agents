@@ -20,8 +20,8 @@ describe('pull-v4 introspect generator', () => {
 
   it('should generate function tools inside tools directory and not include them in project tools', async () => {
     const project: FullProjectDefinition = {
-      id: 'dima',
-      name: 'dima',
+      id: 'sample-project',
+      name: 'sample-project',
       models: {
         base: { model: 'anthropic/claude-sonnet-4-5' },
         summarizer: { model: 'anthropic/claude-sonnet-4-5' },
@@ -131,8 +131,8 @@ describe('pull-v4 introspect generator', () => {
   });
   it('should handle name collision with sdk', async () => {
     const project: FullProjectDefinition = {
-      id: 'dima',
-      name: 'dima',
+      id: 'sample-project',
+      name: 'sample-project',
       description: '',
       models: {
         base: { model: 'anthropic/claude-sonnet-4-5' },
@@ -222,7 +222,7 @@ describe('pull-v4 introspect generator', () => {
         '708x7fahp5rxe4fzwy1fy': {
           tenantId: 'default',
           id: '708x7fahp5rxe4fzwy1fy',
-          projectId: 'dima',
+          projectId: 'sample-project',
           name: 'Atlassian',
           description: null,
           config: {
@@ -248,7 +248,7 @@ describe('pull-v4 introspect generator', () => {
         nny9fps6tsscpphwutqzp: {
           tenantId: 'default',
           id: 'nny9fps6tsscpphwutqzp',
-          projectId: 'dima',
+          projectId: 'sample-project',
           inputSchema: { type: 'object', properties: {}, additionalProperties: false },
           executeCode: 'async function hello() {\n  return true\n}',
           dependencies: {},
@@ -260,7 +260,7 @@ describe('pull-v4 introspect generator', () => {
         DBDeFYIGS6UYcmDltDpzT: {
           tenantId: 'default',
           id: 'DBDeFYIGS6UYcmDltDpzT',
-          projectId: 'dima',
+          projectId: 'sample-project',
           name: 'test',
           description: '',
           baseUrl: 'https://test.com',
@@ -275,19 +275,19 @@ describe('pull-v4 introspect generator', () => {
         m8qdvl093wgdj3qggcw64: {
           tenantId: 'default',
           id: 'm8qdvl093wgdj3qggcw64',
-          projectId: 'dima',
+          projectId: 'sample-project',
           name: 'Atlassian',
           type: 'nango',
           credentialStoreId: 'nango-default',
           retrievalParams: {
             authMode: 'OAUTH2',
             provider: 'mcp-generic',
-            connectionId: 'b39c1a51-d967-4e26-a6a2-c03fc0d9fc99',
+            connectionId: '00000000-0000-4000-8000-000000000002',
             providerConfigKey: 'atlassian_708x',
           },
           toolId: '708x7fahp5rxe4fzwy1fy',
-          userId: 'jdDroHFmaXZtD5kz8pGpGiRKYR5TsSFF',
-          createdBy: 'bryan@inkeep.com',
+          userId: 'example-user',
+          createdBy: 'user@example.com',
           createdAt: '2026-03-02 15:19:56',
           updatedAt: '2026-03-02 15:19:56',
         },

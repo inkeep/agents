@@ -283,12 +283,12 @@ describe('Event Utils', () => {
       const result = formatAttachments([
         {
           text: 'Message from private channel',
-          channel_id: 'C08QXR5CWBH',
+          channel_id: 'C01EXAMPLE1',
           is_msg_unfurl: true,
         },
       ]);
 
-      expect(result).toContain('in channel C08QXR5CWBH');
+      expect(result).toContain('in channel C01EXAMPLE1');
     });
 
     it('should treat is_share the same as is_msg_unfurl', () => {
@@ -308,13 +308,13 @@ describe('Event Utils', () => {
       const result = formatAttachments([
         {
           text: 'Some message',
-          from_url: 'https://inkeep.slack.com/archives/C08QXR5CWBH/p1771959233866159',
+          from_url: 'https://example.slack.com/archives/C01EXAMPLE1/p1700000000000001',
           is_msg_unfurl: true,
         },
       ]);
 
       expect(result).toContain(
-        '[Source: https://inkeep.slack.com/archives/C08QXR5CWBH/p1771959233866159]'
+        '[Source: https://example.slack.com/archives/C01EXAMPLE1/p1700000000000001]'
       );
     });
 
@@ -325,25 +325,25 @@ describe('Event Utils', () => {
       expect(result).toContain('```\nThe actual content\n```');
     });
 
-    it('should handle real Slack forwarded message payload', () => {
+    it('should handle a Slack forwarded message payload', () => {
       const result = formatAttachments([
         {
           is_msg_unfurl: true,
           is_share: true,
-          text: '<@U084MCXMN2Y> link to PR with auth propagation work so far: <https://github.com/inkeep/agents/pull/2291>',
+          text: '<@U01EXAMPLE2> please review the calendar update: <https://github.com/example-org/example-repo/pull/42>',
           fallback:
-            '[February 24th, 2026 1:53 PM] andrew: <@U084MCXMN2Y> link to PR with auth propagation work so far: <https://github.com/inkeep/agents/pull/2291>',
-          author_name: 'Andrew Mikofalvy',
-          author_id: 'U06T51TJQ8G',
-          channel_id: 'C08QXR5CWBH',
-          from_url: 'https://inkeep.slack.com/archives/C08QXR5CWBH/p1771959233866159',
+            '[November 14th, 2023 10:13 PM] alex: <@U01EXAMPLE2> please review the calendar update: <https://github.com/example-org/example-repo/pull/42>',
+          author_name: 'Alex Rivera',
+          author_id: 'U01EXAMPLE1',
+          channel_id: 'C01EXAMPLE1',
+          from_url: 'https://example.slack.com/archives/C01EXAMPLE1/p1700000000000001',
         },
       ]);
 
-      expect(result).toContain('[Shared message (from Andrew Mikofalvy, in channel C08QXR5CWBH)]');
-      expect(result).toContain('https://github.com/inkeep/agents/pull/2291');
+      expect(result).toContain('[Shared message (from Alex Rivera, in channel C01EXAMPLE1)]');
+      expect(result).toContain('https://github.com/example-org/example-repo/pull/42');
       expect(result).toContain(
-        '[Source: https://inkeep.slack.com/archives/C08QXR5CWBH/p1771959233866159]'
+        '[Source: https://example.slack.com/archives/C01EXAMPLE1/p1700000000000001]'
       );
     });
   });
