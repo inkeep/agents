@@ -34,7 +34,7 @@
     "provider",
     "llm"
   ],
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.29.0",
   "dependencies": {
     "@ai-sdk/provider": "3.0.19",
     "@ai-sdk/provider-utils": "4.0.67",
