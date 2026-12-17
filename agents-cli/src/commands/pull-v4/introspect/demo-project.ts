@@ -27,9 +27,9 @@ export const demoProject = {
       tools: {},
       functionTools: {},
     },
-    'kevin-mira-gong-transcripts': {
-      id: 'kevin-mira-gong-transcripts',
-      name: 'Kevin Mira - Gong Transcripts',
+    'alex-rivera-gong-transcripts': {
+      id: 'alex-rivera-gong-transcripts',
+      name: 'Alex Rivera - Gong Transcripts',
       description: null,
       defaultSubAgentId: 'inkeepgong',
       subAgents: {
@@ -255,7 +255,7 @@ export const demoProject = {
       tools: {
         wtftp4mk9hk7c1zd5rdi3: {
           id: 'wtftp4mk9hk7c1zd5rdi3',
-          name: 'Supabase (Gaurav Varma)',
+          name: 'Supabase (Jamie Lee)',
           description: null,
           config: {
             mcp: {
@@ -354,9 +354,9 @@ export const demoProject = {
       },
       functionTools: {},
     },
-    'matt-meeting-prep-agent': {
-      id: 'matt-meeting-prep-agent',
-      name: 'Matt - Meeting Prep Agent',
+    'casey-meeting-prep-agent': {
+      id: 'casey-meeting-prep-agent',
+      name: 'Casey - Meeting Prep Agent',
       description: null,
       defaultSubAgentId: 'meeting-prep-agent',
       subAgents: {
@@ -502,9 +502,9 @@ export const demoProject = {
       },
       functionTools: {},
     },
-    'meeting-prep-agent-gaurav': {
-      id: 'meeting-prep-agent-gaurav',
-      name: 'meeting-prep-agent-gaurav',
+    'meeting-prep-agent-jamie': {
+      id: 'meeting-prep-agent-jamie',
+      name: 'meeting-prep-agent-jamie',
       description: null,
       defaultSubAgentId: 'meeting-coordinator',
       subAgents: {
@@ -603,9 +603,9 @@ export const demoProject = {
       },
       functionTools: {},
     },
-    'meeting-prep-agent-heegun': {
-      id: 'meeting-prep-agent-heegun',
-      name: 'meeting-prep-agent-heegun',
+    'meeting-prep-agent-sam': {
+      id: 'meeting-prep-agent-sam',
+      name: 'meeting-prep-agent-sam',
       description: null,
       defaultSubAgentId: 'meeting-prep-coordinator',
       subAgents: {
@@ -704,9 +704,9 @@ export const demoProject = {
       },
       functionTools: {},
     },
-    meetingprepagenkevinmira: {
-      id: 'meetingprepagenkevinmira',
-      name: 'MeetingPrepAgenKevinMira',
+    meetingprepagenalexrivera: {
+      id: 'meetingprepagenalexrivera',
+      name: 'MeetingPrepAgenAlexRivera',
       description: null,
       defaultSubAgentId: 'meeting-prep-coordinator',
       subAgents: {
@@ -805,9 +805,9 @@ export const demoProject = {
       },
       functionTools: {},
     },
-    'omar-nasser-agent': {
-      id: 'omar-nasser-agent',
-      name: 'Omar-Nasser-agent',
+    'taylor-chen-agent': {
+      id: 'taylor-chen-agent',
+      name: 'Taylor-Chen-agent',
       description: null,
       defaultSubAgentId: 'meeting-prep-coordinator',
       subAgents: {
@@ -1489,7 +1489,7 @@ export const demoProject = {
       tenantId: 'default',
       id: 'wtftp4mk9hk7c1zd5rdi3',
       projectId: 'demo-project',
-      name: 'Supabase (Gaurav Varma)',
+      name: 'Supabase (Jamie Lee)',
       description: null,
       config: {
         mcp: {
@@ -1509,7 +1509,7 @@ export const demoProject = {
       tenantId: 'default',
       id: 'i6xrgvko43d61kwg1j0di',
       projectId: 'demo-project',
-      name: 'Globalping (Justin Chavez)',
+      name: 'Globalping (Jordan Reed)',
       description: null,
       config: {
         mcp: {
@@ -1670,7 +1670,7 @@ export const demoProject = {
       tenantId: 'default',
       id: 'l3e51vzt5atfwymmu4ur5',
       projectId: 'demo-project',
-      name: 'Supabase (Gaurav Varma)',
+      name: 'Supabase (Jamie Lee)',
       type: 'nango',
       credentialStoreId: 'nango-default',
       retrievalParams: {

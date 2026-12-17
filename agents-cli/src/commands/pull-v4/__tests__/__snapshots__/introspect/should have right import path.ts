@@ -7,7 +7,7 @@ import { linearTool } from './tools/linear';
 import { googleCalendarMcpTool } from './tools/google-calendar-mcp';
 import { notionTool } from './tools/notion';
 import { googleCalendarMcpTool as googleCalendarMcpTool1 } from './tools/google-calendar-mcp-1';
-import { inkeepManageMcpAndrewMikofalvyTool } from './tools/inkeep-manage-mcp-andrew-mikofalvy';
+import { acmeManageMcpAlexRiveraTool } from './tools/acme-manage-mcp-alex-rivera';
 import { testExternalAgent } from './external-agents/test-external-agent';
 import { cowboyGreeterUi } from './data-components/cowboy-greeter-ui';
 import { linearCredential } from './credentials/linear';
@@ -20,9 +20,9 @@ import { ghSignatureSecretCredential } from './credentials/gh-signature-secret';
 import { linearCredential as linearCredential5 } from './credentials/linear-5';
 import { notionCredential } from './credentials/notion';
 
-export const andrewTest = project({
-  id: 'andrew-test',
-  name: 'andrew-test',
+export const sampleProject = project({
+  id: 'sample-project',
+  name: 'sample-project',
   models: {
     base: {
       model: 'anthropic/claude-sonnet-4-5',
@@ -35,7 +35,7 @@ export const andrewTest = project({
     },
   },
   agents: () => [sample, western, linearTicketFiler, router],
-  tools: () => [linearTool, googleCalendarMcpTool, notionTool, googleCalendarMcpTool1, inkeepManageMcpAndrewMikofalvyTool],
+  tools: () => [linearTool, googleCalendarMcpTool, notionTool, googleCalendarMcpTool1, acmeManageMcpAlexRiveraTool],
   externalAgents: () => [testExternalAgent],
   dataComponents: () => [cowboyGreeterUi],
   credentialReferences: () => [linearCredential, linearCredential1, linearCredential2, linearCredential3, linearCredential4, notTheRealSecretCredential, ghSignatureSecretCredential, linearCredential5, notionCredential],

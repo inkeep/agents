@@ -15,7 +15,7 @@ export default defineProject({
     isolate: true, // Ensure test isolation to prevent state leakage
     // Without this, vitest defaults to the forks pool: poolOptions.threads is
     // silently ignored and CI intermittently dies at teardown with tinypool
-    // ERR_IPC_CHANNEL_CLOSED despite 0 failed tests (PRD-6963).
+    // ERR_IPC_CHANNEL_CLOSED despite 0 failed tests.
     pool: 'threads',
     poolOptions: {
       threads: {

@@ -1,11 +1,12 @@
 # AGENTS.md - Comprehensive Guide for AI Coding Agents
 
-This file provides guidance for AI coding agents (Claude Code, Cursor, Codex, Amp, etc.) when working with code in this repository.
+These commands assume a standalone checkout of `inkeep/agents`. If a parent pnpm workspace also includes these packages, **do not run install, build or check here**. Build and check trigger an install that can split dependency links between two stores. Use the parent root's scoped build and check scripts and its install workflow for all lockfiles. Check the parent `package.json` and instructions first.
 
 ## Essential Commands - Quick Reference
 
 ### Build & Development
-- **Build**: `pnpm build` (root) or `turbo build`; in `agents-private` (this file at `public/agents/`), `pnpm build:agents` from that repo's root
+- **Install**: Use the versions in `.node-version` and `package.json` (`packageManager`). Run `pnpm install --frozen-lockfile` at the repository root.
+- **Build**: `pnpm build` at the root builds workspace packages in dependency order. To build just one package and its dependencies, use `pnpm exec turbo build --filter=@inkeep/agents-cli` with the desired package name.
 - **Dev**: `pnpm dev` (root) or navigate to package and run `pnpm dev`
 - **Setup (core)**: `pnpm setup-dev` — core DBs (Doltgres, Postgres, SpiceDB), env config, migrations, admin user
 - **Setup (isolated)**: `pnpm setup-dev --isolated <name>` — same as above but in a parallel environment (see [Isolated Environments](#isolated-parallel-environments))
@@ -14,15 +15,15 @@ This file provides guidance for AI coding agents (Claude Code, Cursor, Codex, Am
 
 ### Verification
 
-**Iteration:** Fresh regression: `cd <pkg> && pnpm test --run <file>`; then touched lint/typecheck/guards, widened for inputs/consumers.
+**Iteration:** Run a focused test, e.g. `pnpm --dir agents-cli exec vitest run src/commands/pull-v4/utils/utils.test.ts`. Run `pnpm lint` and `pnpm typecheck` at the root or filter the Turbo tasks to affected packages and consumers. Turbo rebuilds dependencies before typechecking. Run applicable guards such as `pnpm check:env-descriptions` or `pnpm check:route-handler-patterns`.
 
-**Pre-push:** `pnpm format`. Optional: `pnpm check` (in `agents-private`, `pnpm check:agents` from its root, since `public/agents`' `precheck`/`prebuild` hooks and a real `install` there move links into a second store) runs lint, typecheck, tests, format:check, knip and the repo's guards; `agents-private` CI runs its parts.
+**Pre-push:** Run `pnpm format` and inspect the diff. Use `pnpm format:check` to verify formatting without writing files. The optional `pnpm check` runs the workspace checks, formatting, Knip and the repository guards, including environment variable descriptions, route handlers and changeset package names. It starts with a frozen install, so update the lockfile before running it if you changed dependencies.
 
 ### Database Operations (run from monorepo root)
 - **Generate migrations**: `pnpm db:generate` - Generate Drizzle migrations from schema changes
 - **Apply migrations**: `pnpm db:migrate` - Apply generated migrations to database
 - **Drop migrations**: `pnpm db:drop` - Drop migration files (use this to remove migrations, don't manually delete)
-- **Database studio**: `pnpm db:studio` - Open Drizzle Studio for database inspection
+- **Database studio**: `pnpm db:manage:studio` or `pnpm db:run:studio` - Open Drizzle Studio for database inspection
 - **Check schema**: `pnpm db:check`
 - **Initialize auth**: `pnpm db:auth:init` - Create default organization and admin user for local development
 
@@ -92,7 +93,7 @@ If a PR affects multiple packages independently, create separate changesets for 
 ### Documentation Development
 ```bash
 # From agents-docs directory
-pnpm dev              # Start documentation site (port 3000)
+pnpm dev              # Start documentation site (port 3010)
 pnpm build           # Build documentation for production
 ```
 
@@ -108,13 +109,13 @@ pnpm build           # Build documentation for production
 
 ## TypeScript Configuration
 
-The root `typescript` devDependency in `public/agents/package.json` is a peer anchor, not a stray pin: it keeps `tsdown`, `rolldown-plugin-dts` and `knip` resolved against TypeScript 6 while another importer in the shared root lockfile declares `typescript@^7`. Do not remove it, and do not bump it past 6.x, without re-running `pnpm build` for every `public/agents` package first.
+The root `typescript` devDependency in `package.json` anchors peer resolution for `tsdown`, `rolldown-plugin-dts` and `knip` to TypeScript 6. Before removing it or upgrading to a new major version, run `pnpm build` and verify the generated declaration files across the workspace.
 
-All TypeScript packages under `public/agents/packages/` and `public/agents/agents-*/` should extend the shared strict baseline at `public/agents/tsconfig.base.json`. This file defines the monorepo's strictness contract: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `skipLibCheck`, `esModuleInterop`, `resolveJsonModule`, `isolatedModules`, `moduleDetection: force`, and `verbatimModuleSyntax: false`.
+All TypeScript packages under `packages/` and `agents-*/` should extend the shared strict baseline at `tsconfig.base.json`. This file defines the monorepo's strictness contract: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `skipLibCheck`, `esModuleInterop`, `resolveJsonModule`, `isolatedModules`, `moduleDetection: force`, and `verbatimModuleSyntax: false`.
 
 ### New packages
 
-When creating a new workspace package under `public/agents/packages/<name>/`, the `tsconfig.json` should extend the base:
+When creating a new workspace package under `packages/<name>/`, the `tsconfig.json` should extend the base:
 
 ```json
 {
@@ -154,7 +155,7 @@ Unexplained opt-outs drift the monorepo's strictness contract and should be caug
 
 ### Path notes
 
-The base lives at `public/agents/tsconfig.base.json`. After Copybara mirrors the subtree to `inkeep/agents`, the base lives at `/tsconfig.base.json` on the public repo (prefix stripped). The relative `extends` path from `packages/<name>/tsconfig.json` is `../../tsconfig.base.json` in both repos, portable across the mirror boundary.
+Resolve `extends` from the directory containing the package's `tsconfig.json`, not from the directory where you invoke TypeScript. Use `../../tsconfig.base.json` from `packages/<name>/` and `../tsconfig.base.json` from a top-level package such as `agents-api/`. Check the effective options with `pnpm exec tsc --showConfig` in that package.
 
 ## Testing (Vitest)
 - Place tests in `__tests__/` directories adjacent to code
@@ -167,7 +168,7 @@ The base lives at `public/agents/tsconfig.base.json`. After Copybara mirrors the
 ### Visual Regression Tests
 Browser-based visual tests (screenshot comparisons) run Chromium inside a Docker container so screenshots are identical across macOS and Linux CI.
 
-Deliberately **not** chained into the default `test` script (that made `pnpm test` fail with an opaque `ws://127.0.0.1:3100 code=1006` on any machine without the server). CI runs them as an explicit step in `Agents Extended Validation`.
+Deliberately **not** chained into the default `test` script (that made `pnpm test` fail with an opaque `ws://127.0.0.1:3100 code=1006` on any machine without the server). Run them separately when changing rendered UI.
 
 ```bash
 # Start the Playwright Docker server (one-time, stays running)
@@ -200,7 +201,7 @@ docker compose -f docker-compose.visual.yml down
    ```bash
    git checkout main -- pnpm-lock.yaml
    ```
-2. **Re-install to layer your branch's dependency changes on top** (in `agents-private`, `pnpm install:all` from its root, after step 1 for each conflicted lockfile):
+2. **Re-install to layer your branch's dependency changes on top** from the repository root:
    ```bash
    pnpm install
    ```
@@ -210,7 +211,7 @@ docker compose -f docker-compose.visual.yml down
 
 **Why this matters:** The lockfile pins exact transitive dependency versions. Regenerating from scratch lets the resolver freely re-resolve the entire tree, which can silently pick different versions even when `package.json` ranges haven't changed. Starting from the base lockfile ensures only your intentional changes affect resolution.
 
-**When changing dependencies**: regenerate and commit every affected lockfile. In `agents-private`, run `pnpm install:all` from its root, where `LOCKFILE_ROOTS` in `scripts/check-monorepo-traps.mjs` defines the enforced install boundaries.
+**When changing dependencies**: review the `pnpm-lock.yaml` diff alongside the edited manifests. Check that the expected workspace importers changed, commit the lockfile with the manifests, and verify that `pnpm install --frozen-lockfile` succeeds.
 
 ## Architecture Overview
 
@@ -286,7 +287,7 @@ All existing PUT update routes remain functional — they share the same handler
 
 ### Testing Patterns (MANDATORY for all new features)
 - **Vitest**: Test framework with 60-second timeouts for A2A interactions
-- **Isolated Databases**: Each test worker gets in-memory SQLite database
+- **Isolated Databases**: Each test worker gets an embedded Postgres database (PGlite)
 - **Integration Tests**: End-to-end A2A communication testing
 - **Test Structure**: Tests must be in `__tests__` directories, named `*.test.ts`
 - **Coverage Requirements**: All new code paths must have test coverage
@@ -425,15 +426,18 @@ Your responsibility is to think through the work that is being done from all dim
 
 ### Surface area analysis (load before planning or implementing)
 
-This product has **50+ customer-facing** and **100+ internal tooling/devops** surfaces with complex dependency chains. When planning or implementing any feature or change, load the relevant surface area skill to map the blast radius and plan "to-dos" of all areas that need to be addressed before writing a line of code:
+Trace the change from its entry point to each consumer before editing a shared contract. Check both cloud and self-hosted deployments. For example, a field added to an agent definition can reach users through several paths:
 
-| Skill | Scope | Load when |
-|---|---|---|
-| `audience-impact` | Who is affected and how fast does it reach them? Maps roles (Contributor, Builder, Platform User) × deployment modes (Cloud, Self-hosted) to impact propagation. | Start here — identifies which audiences a change affects and what deliverables are needed |
-| `product-surface-areas` | APIs, SDKs, CLI, UIs, Widgets, Event Streams, docs, protocols, templates, etc. | Change affects anything a customer (developer or no-code admin) uses or depends on |
-| `internal-surface-areas` | Build, CI/CD, DB, auth, runtime engine, test infra, internal AI tooling, etc. | Change affects infrastructure, tooling, or shared internals |
+| Surface | What to check |
+|---|---|
+| Storage and validation | Can the schema read existing definitions? Do older rows need a migration or a default? |
+| Management API and SDK | Do create, update and read operations preserve the field? Does the generated client expose the right type? |
+| CLI | Does pulling a project and pushing it again preserve the value, including when it is omitted? |
+| Agent Builder | Can users edit the field and reopen an existing definition without losing data? |
+| Runtime and integrations | Does execution honor the setting across API, chat and work-app entry points? |
+| Distribution | Which packages need a release and which changes take effect on deployment? |
 
-**Tip**: Start with `audience-impact` to quickly identify who cares and how changes propagate, then load the catalog skills for detailed surface tracing. Both catalog skills include dependency graphs, breaking change impact matrices, and transitive chain tracing.
+Use these questions to select tests and documentation, not to expand the task. Flag a compatibility decision before changing the contract.
 
 ## Development Guidelines
 
@@ -458,7 +462,7 @@ This product has **50+ customer-facing** and **100+ internal tooling/devops** su
 ✅ **3. Documentation**
 - Create or update documentation in `/agents-docs/content/docs/` (public-facing docs)
 - Documentation should be in MDX format (`.mdx` files)
-- Follow the **write-docs** skill whenever creating or modifying documentation
+- Check existing pages for frontmatter and navigation conventions. Run `pnpm --dir agents-docs validate-link` and `pnpm --dir agents-docs validate-seo` before submitting a docs change.
 
 Fix a red in a test you added or edited, or naming a file you changed, at its cause; note any other in one line without chasing it, and make no green claim. Before marking any feature complete, verify:
 - [ ] Your change's tests, lint and typecheck pass, bar noted reds
@@ -469,7 +473,7 @@ Fix a red in a test you added or edited, or naming a file you changed, at its ca
 
 ### 📋 Standard Development Workflow
 
-1. Create a branch: `git checkout -b feat/your-feature-name` (in `agents-private`, create it in a new worktree, as below)
+1. Create a feature branch in a fresh worktree as described below. Never switch branches in a shared checkout.
 2. Create a changeset: `pnpm bump <patch|minor> --pkg <package> "<message>"` (required for any runtime behavior change to a published package — see [Creating Changelog Entries](#creating-changelog-entries-changesets))
 3. Run [Verification](#verification) before pushing
 4. Commit, then `gh pr create`
@@ -478,11 +482,11 @@ The user may override this workflow (e.g., work directly on main).
 
 ### 📁 Git Worktrees for Parallel Feature Development
 
-Git worktrees allow you to work on multiple features simultaneously without switching branches in your main working directory. This is especially useful when you need to quickly switch context between different Linear tickets or have multiple features in progress.
+Git worktrees let you work on multiple features without switching branches in your main working directory. Each checkout has its own dependencies, build output and local environment files.
 
 #### Creating a Worktree
 
-Cut each worktree from a fresh base (in `agents-private`, run every worktree command below from its root):
+From the repository root, create a worktree from a freshly fetched base:
 
 ```bash
 git fetch origin main && git worktree add ../pull-instrument -b feat/pull-instrument origin/main
@@ -490,17 +494,18 @@ git fetch origin main && git worktree add ../pull-instrument -b feat/pull-instru
 
 **Important Conventions:**
 - The directory name and branch name should match (e.g., `pull-instrument` matches `feat/pull-instrument`)
-- Branch names should reference a Linear ticket when applicable (e.g., `feat/ENG-123-feature-name`)
+- Use descriptive branch names, such as `fix/auth-timeout` or `feat/pull-instrument`.
 - Worktree directories are temporary and should be removed after the work is complete
 
 #### Working with Worktrees
 
 ```bash
 # Create a new worktree for a feature
-git fetch origin main && git worktree add ../my-feature -b feat/ENG-123-my-feature origin/main
+git fetch origin main && git worktree add ../my-feature -b feat/my-feature origin/main
 
 # Enter it
 cd ../my-feature
+pnpm install --frozen-lockfile
 
 # Work normally
 # ... make changes, commit, push, create PR ...
@@ -511,12 +516,8 @@ git worktree list
 # Remove a worktree after PR is merged (run from main repo)
 git worktree remove ../my-feature
 
-# Remove the remote branch after cleanup
-git branch -d feat/ENG-123-my-feature
-git push origin --delete feat/ENG-123-my-feature
-
-# Prune stale worktree references
-git worktree prune
+# Remove the local branch once its changes have merged
+git branch -d feat/my-feature
 ```
 
 #### When to Use Worktrees
@@ -635,7 +636,6 @@ app.openapi(
 - **UI Components**: `agents-manage-ui/src/components/` (React components)
 - **UI Pages**: `agents-manage-ui/src/app/` (Next.js pages and routing)
 - **Documentation**: `agents-docs/` (Next.js/Fumadocs public documentation site)
-- **Legacy Documentation**: `docs-legacy/` (internal/development notes)
 - **Examples**: `agents-cookbook/` for reference implementations
 
 ## Feature Development Examples
@@ -784,9 +784,9 @@ curl "http://localhost:16686/api/traces?service=inkeep-agents-api&start=16409952
 
 ## Cursor Cloud specific instructions
 
-Non-obvious caveats for Cursor Cloud agents bringing this subtree up in an ephemeral Linux VM (standard commands are documented above):
+Non-obvious caveats for Cursor Cloud agents bringing the repository up in an ephemeral Linux VM (standard commands are documented above):
 
-- Node: `nvm use default` (22.22.2) before pnpm; the VM base `/exec-daemon/node` (22.14.0) fails `engine-strict` (`agents-core` needs `>=22.18.0`). Login shells select it via `~/.bashrc`.
-- Docker (Doltgres `:5432`, Postgres `:5433`, SpiceDB `:50051`, Mailpit) is preinstalled but not auto-started: `sudo dockerd &` then `sudo chmod 666 /var/run/docker.sock`. `/etc/docker/daemon.json` is preset for `fuse-overlayfs` (containerd snapshotter disabled, required on this kernel).
+- Check `node -v` and `pnpm -v` in the shell that will run the build.
+- Check that Docker is running with `docker info` before starting Doltgres, Postgres, SpiceDB and Mailpit. If the VM does not provide Docker, follow its setup instructions before running `pnpm setup-dev`.
 - Build `@inkeep/agents-core` before `pnpm setup-dev` (setup imports its `dist/setup`). Then `pnpm dev` serves API `:3002` (`/health` 204) and Manage UI `:3000` (local-dev auto-login `admin@example.com`).
 - `.env` needs `ANTHROPIC_API_KEY`; a placeholder unblocks DB/API/UI + project CRUD, real agent chat needs a valid key. `setup-dev`'s sample-project push may fail (`inkeep` bin not resolvable) but is non-fatal.

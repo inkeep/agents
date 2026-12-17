@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const { error } = await resend.emails.send({
     from: 'Docs Feedback <feedback@updates.inkeep.com>',
-    to: 'gaurav@inkeep.com',
+    to: process.env.DOCS_FEEDBACK_EMAIL?.trim() || 'feedback@inkeep.com',
     replyTo,
     subject: `Docs feedback${mood ? ` (${moodLabel})` : ''}`,
     text: [

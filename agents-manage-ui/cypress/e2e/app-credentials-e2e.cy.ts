@@ -14,6 +14,7 @@
  * Requires:
  *   - API server running on CYPRESS_API_URL (default http://localhost:3002)
  *   - INKEEP_ANON_JWT_SECRET set in .env
+ *   - A project (set CYPRESS_E2E_PROJECT_ID, default "activities-planner")
  *   - A working agent (set CYPRESS_E2E_AGENT_ID, default "friendly-agent")
  *
  * Run headless:
@@ -26,7 +27,7 @@
 
 const API_URL = Cypress.env('API_URL') || 'http://localhost:3002';
 const TENANT_ID = Cypress.env('TENANT_ID') || 'default';
-const PROJECT_ID = Cypress.env('E2E_PROJECT_ID') || 'andrew';
+const PROJECT_ID = Cypress.env('E2E_PROJECT_ID') || 'activities-planner';
 const AGENT_ID = Cypress.env('E2E_AGENT_ID') || 'friendly-agent';
 const BYPASS_SECRET = Cypress.env('BYPASS_SECRET') || 'test-bypass-secret-for-ci';
 const ORIGIN = 'https://test.example.com';

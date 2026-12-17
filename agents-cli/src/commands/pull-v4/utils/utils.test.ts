@@ -29,9 +29,7 @@ describe('camelCase', () => {
     expect(toCamelCase('statuS0.config')).toBe('status0Config');
   });
   test('handle special characters', () => {
-    expect(toCamelCase('inkeep manage mcp (Andrew Mikofalvy)')).toBe(
-      'inkeepManageMcpAndrewMikofalvy'
-    );
+    expect(toCamelCase('acme manage mcp (Alex Rivera)')).toBe('acmeManageMcpAlexRivera');
     expect(toCamelCase('DO NOT USE, ENTERPRISE DB ZENDESK API KEY')).toBe(
       'doNotUseEnterpriseDbZendeskApiKey'
     );

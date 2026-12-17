@@ -17,21 +17,8 @@ if (process.env.NODE_ENV !== 'production') {
 
 const isSentryEnabled = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN);
 
-// In the outer monorepo (agents-private) we want `@inkeep/agents-ui` edits to
-// appear in manage-ui dev without a build step. The package is installed
-// normally (published version) via the nested `public/agents/` lockfile, so
-// Vercel/public-mirror builds are unaffected. When the `private/agents-ui`
-// source tree is present on disk AND we're in dev, we layer a bundler-level
-// redirect on top pointing the package specifier at that source directory.
-//
-// Two gates:
-// - `existsSync`: after Copybara mirrors next.config.ts to `inkeep/agents`,
-//   the alias silently no-ops (private tree isn't there).
-// - `NODE_ENV !== 'production'`: Vercel previews on agents-private DO have
-//   `private/` checked out, but they run prod builds with React Compiler
-//   `panicThreshold: 'all_errors'`. agents-ui source carries pre-existing
-//   memoization warnings that would block the prod build, and prod builds
-//   don't need source linking anyway — they pull the published package.
+// Use local UI sources for development when the monorepo checkout includes them.
+// Standalone checkouts and production builds use the installed package.
 const agentsUiSourceDir = path.resolve(__dirname, '../../../private/agents-ui/packages/agents-ui');
 const useAgentsUiSource =
   process.env.NODE_ENV !== 'production' &&
@@ -52,11 +39,6 @@ const agentsUiSourceAlias: Record<string, string> = useAgentsUiSource
   : {};
 
 const nextConfig: NextConfig = {
-  // Transpile @inkeep/agents-ui. In the outer monorepo the turbopack
-  // `resolveAlias` below redirects this package to `private/agents-ui` source
-  // (TypeScript, no build step). On Vercel / public-mirror builds the alias
-  // is a no-op and Next installs the published npm version, so this flag is
-  // harmless there.
   transpilePackages: ['@inkeep/agents-ui'],
   experimental: {
     turbopackFileSystemCacheForBuild: true,
@@ -81,7 +63,7 @@ const nextConfig: NextConfig = {
   reactCompiler: {
     // Production: fail on any compiler diagnostic (strict).
     // Dev: skip components that can't be compiled cleanly instead of failing —
-    // when the turbopack alias redirects @inkeep/agents-ui to its private
+    // when the turbopack alias redirects @inkeep/agents-ui to its local
     // source tree, pre-existing memoization issues in that package would
     // otherwise block manage-ui's dev server. Prod builds install the
     // compiled package from npm, so this relaxation never applies there.

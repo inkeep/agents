@@ -131,11 +131,11 @@ describe('pull-v4 introspect generator', () => {
           tenantId: 'default',
           id: '5p864wmg6ckv1nf4wj3ar',
           projectId: 'chat-to-edit',
-          name: 'manage inkeep (Andrew Mikofalvy) (Andrew Mikofalvy) (Andrew Mikofalvy)',
+          name: 'manage acme (Alex Rivera) (Alex Rivera) (Alex Rivera)',
           description: null,
           config: {
             mcp: {
-              server: { url: 'https://app.getgram.ai/mcp/inkeep-loti5' },
+              server: { url: 'https://tools.example.com/mcp/acme' },
               transport: { type: 'streamable_http' },
               activeTools: ['inkeep_manage_update_tool'],
             },

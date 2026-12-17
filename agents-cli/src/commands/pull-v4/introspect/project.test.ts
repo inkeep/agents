@@ -19,8 +19,8 @@ describe('pull-v4 introspect generator', () => {
 
   it('should have right import path', async () => {
     const project: FullProjectDefinition = {
-      id: 'andrew-test',
-      name: 'andrew-test',
+      id: 'sample-project',
+      name: 'sample-project',
       models: {
         base: { model: 'anthropic/claude-sonnet-4-5' },
         summarizer: { model: 'anthropic/claude-sonnet-4-5' },
@@ -171,7 +171,7 @@ describe('pull-v4 introspect generator', () => {
           config: {
             mcp: {
               server: {
-                url: 'https://backend.composio.dev/v3/mcp/d4124a1b-7468-4990-b684-2eeb9960a1c3',
+                url: 'https://tools.example.com/v3/mcp/00000000-0000-4000-8000-000000000001',
               },
             },
             type: 'mcp',
@@ -193,7 +193,7 @@ describe('pull-v4 introspect generator', () => {
           config: {
             mcp: {
               server: {
-                url: 'https://backend.composio.dev/v3/mcp/d4124a1b-7468-4990-b684-2eeb9960a1c3',
+                url: 'https://tools.example.com/v3/mcp/00000000-0000-4000-8000-000000000001',
               },
             },
             type: 'mcp',
@@ -201,10 +201,10 @@ describe('pull-v4 introspect generator', () => {
         },
         hctlvi5ebvshfch4vt5st: {
           id: 'hctlvi5ebvshfch4vt5st',
-          name: 'inkeep manage mcp (Andrew Mikofalvy)',
+          name: 'acme manage mcp (Alex Rivera)',
           config: {
             mcp: {
-              server: { url: 'https://manage-api.pilot.inkeep.com/mcp' },
+              server: { url: 'https://manage.example.com/mcp' },
             },
             type: 'mcp',
           },

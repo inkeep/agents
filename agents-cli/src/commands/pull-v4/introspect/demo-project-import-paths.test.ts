@@ -67,8 +67,8 @@ describe('pull-v4 introspect generator', () => {
   });
 
   it('uses generated agent file name in demo-project index imports', () => {
-    expect(indexFile).toContain("from './agents/meeting-prep-agen-kevin-mira-evinmira';");
-    expect(indexFile).not.toContain("from './agents/meetingprepagenkevinmira';");
+    expect(indexFile).toContain("from './agents/meeting-prep-agen-alex-rivera-exrivera';");
+    expect(indexFile).not.toContain("from './agents/meetingprepagenalexrivera';");
   });
 
   it('generates referenced data-component files used by sub-agents', () => {

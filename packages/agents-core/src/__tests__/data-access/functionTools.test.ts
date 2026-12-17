@@ -605,11 +605,6 @@ describe('FunctionTools Data Access', () => {
   });
 
   describe('upsertSubAgentFunctionToolRelation - Duplication Prevention', () => {
-    /**
-     * CRITICAL TEST: This tests the bug fix from PRD-5167
-     * When upsertSubAgentFunctionToolRelation is called multiple times with the same parameters,
-     * it should NOT create duplicate relations - it should return the existing relation instead.
-     */
     it('should return existing relation when called multiple times with same parameters', async () => {
       const existingRelationId = 'existing-relation-id';
       const params = {
